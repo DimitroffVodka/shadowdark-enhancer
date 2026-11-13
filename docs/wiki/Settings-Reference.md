@@ -58,7 +58,27 @@ See [Character Builder](Character-Builder.md).
 | **Monster Spell library** *(menu)* | *(compendium)* | GM-only (**Build / Refresh Library**) generating a rollable Spell item for every spell embedded in your monsters, filed under Monster Spells in the module's compendium. |
 | **Monster level guidelines** *(menu)* | *(shipped table)* | GM-only editor (**Edit Guidelines Table**) defining baseline stats per level. Stored as a sparse diff. |
 
+| **Hostile monsters play their own turns** | Off | On its turn in combat, a hostile NPC walks round walls toward the nearest player character (or token set to Friendly) in the combat, stops where its attacks reach, and rolls them: every entry of an "and" line ("2 claw and 1 bite" is three rolls), one side of an "or" line (whichever lands more attacks from where it stands). **Move and attack, I end the turn** leaves the turn open for you; **Move, attack and end the turn** passes it on, for solo play. |
+
 See [Monster Level Guidelines](Monster-Level-Guidelines.md).
+
+Whether or not that setting is on, the Attacks box on an NPC sheet opens with
+the monster's options in the book's words: **Each turn: 2 Claw and 1 Bite**,
+or for a monster with a choice, **Each turn, one of:** and an option on each row.
+Each attack named is a button for one swing (shift skips the roll prompt); a
+special attack with no roll posts its card. The panel keeps count for the turn:
+"2 Claw" reads "1 Claw" after a swing and is struck out when spent, and the
+options you did not take are dimmed. The count starts again when the turn
+changes, or from the small reset arrow outside combat. Nothing is locked: a
+spent attack still rolls. It is read from the ATK line in the
+monster's description, and it is the line a monster playing its own turn follows.
+
+What a monster playing its own turn does not do: use special attacks, features
+or spells, roll morale, or apply damage (use the roll card as usual). The
+"and" / "or" between attacks is read from the ATK line in the monster's notes,
+which is where the system keeps it; a monster with no ATK line there treats
+every attack as an "or". Only tokens set to Hostile act, and only on the scene
+you are viewing.
 
 ### PC Automation
 

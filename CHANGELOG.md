@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
+
+- **Hostile monsters can play their own turns.** A new setting under Monsters, off by default: on its turn a hostile NPC walks round walls to the nearest enemy and makes the attacks its stat line allows: all of "2 claw and 1 bite", one side of "1 club or 1 shortbow". You choose whether it also ends its turn, which is the one to pick for solo play. Special attacks, features, spells and morale stay yours. See [Settings Reference](docs/wiki/Settings-Reference.md#monsters).
+
 ## [0.23.1] — 2026-11-11
 
 ### Fixed
@@ -12,6 +18,8 @@
 ## [0.23.0] — 2026-11-11
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 
 - **Pick the landing table's map.** The landing page editor has a Map field: the party's overland map, as before, or any scene in the world. The table's framed map opens that scene, and on Save the editor lays a small copy of that map's picture on the framed map, so the picture on the table is the map players will open. The picture is fogged for each player as the map is: only the hexes their party has explored, or on a map with token vision only what their fog of war has kept. See [Town landing page](docs/wiki/Town-Landing-Page.md#the-map).
 - **The landing table pauses the game** when it goes up for everyone, and players can open its Map only while a GM is connected, so nobody wanders a map between sessions.
@@ -30,6 +38,8 @@
 
 ### Added
 
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
+
 - **Level-0 characters in the Character Builder.** The footer's Level picker now starts at 0. A level-0 character gets the system's Level 0 class, hit points from CON (minimum 1), no gold, and starting gear rolled on the system's level-0 gear table at no cost, the same character the system's own generator makes. **Roll several** beside it creates a batch of random level-0 characters at once (4 by default) for a funnel. See [Character Builder](docs/wiki/Character-Builder.md).
 - **Import a third-party book.** A new button on the first page of the Importer guide and on the Importer's Paste tab. Choose a third-party adventure, a zine or your own PDF, from your computer or one already on the server. The book's name is filled in from the file name and you can change it. The Importer reads every page and opens the Preview tab with the monsters, items, spells and tables it found, filed under that name. Nothing is created until you press Create there, and you can remove a wrong guess first. Source PDFs → Another book does the same when it links a book, and fills the name in too.
 
@@ -42,6 +52,8 @@
 ## [0.21.0] — 2026-11-09
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 
 - **Fog brush for hex maps.** A new button in the Hex map toolbar opens a small window: drag across the map to reveal hexes, or to hide them again, up to 19 hexes across. Hold Shift for the opposite. It paints the map of the party you have selected, or everyone's with no party in view, and it leaves visits, keyed locations and first-entry tables alone.
 - **Calendar: Gregorian or Custom.** A new world setting in the Overland settings. Gregorian is the default and changes nothing. A GM presses Edit calendar in the month view (or the Overland settings) and saves: the world switches to Custom and reloads. Save with nothing changed leaves the world on its calendar. Custom uses your own month names and lengths, weekday names, holidays (shown in the month view, for players too), moons (any number, each with its own cycle and starting day, on the sky dial and in the month view; the first is the one encounter tables read) and seasons, or a whole Foundry v14 calendar config pasted in, with moons and holidays beside it, and you can copy yours out to share it. Foundry has no days outside the week, so Dolmenwood's Wysendays can't be modelled. On a Custom calendar the clock, travel hours, sunrise and night, entries and quests all carry on, the month view takes months of any length and any length of week, and the equinoxes and solstices sit where the sun's day length turns. Eclipses and the gods' holy days hide: they are Earth dates. No calendars are bundled. When another module sets the world calendar, or Simple Calendar, Simple Calendar Reborn, Calendaria or Simple Timekeeping is active, this setting steps aside and says so. See [Clock and Calendar](docs/wiki/Clock-and-Calendar.md#a-calendar-of-your-own).
@@ -68,6 +80,8 @@
 
 ### Added
 
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
+
 - **Grinder Mode is the Enhancer's own.** The Camping rest follows it: a rested character rolls their class hit dice for HP (1 to 4 of them, Stout with advantage) instead of filling to maximum, gets 1d4 lost spells back, and heals 1 point of each damaged ability instead of all of it. When the roll does not cover every lost spell, the character's player chooses which; the rest finishes first and does not wait for the choice. A world that was running Grinder in Shadowdark Extras brings Extras' two settings across once, the first time it loads this version, and never reads them again. See [Modes of Play](docs/wiki/Modes-of-Play.md#grinder).
 - **Damage past 0 HP can become CON damage.** An option of Grinder (off by default): a hit that takes a character below 0 HP puts the rest on CON as stat damage, one point for one. At 1 HP, a hit for 5 leaves 0 HP and 4 CON damage; at 0 HP the whole hit goes to CON. Temporary hit points are spent first, CON 0 is death, and dying works as usual otherwise. See [Modes of Play](docs/wiki/Modes-of-Play.md#grinder).
 
@@ -79,6 +93,8 @@
 ## [0.20.0] — 2026-10-21
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 
 - **The landing page is a table you sit at.** One page for everything: a candle-lit table, rendered for the module, seen from a seat at it. The things on it are the buttons: the quest tome (its pages list the active quests with tick boxes), the coin chest (the party's coin; it opens to the market), the dice cup (games), the goblets (carousing), the framed map, the sealed letter (rumors), the hourglass (downtime), the journal and the tied scrolls (session recaps). The thing under the pointer comes up in warm light with its name. The framed map is a hand-inked campaign map (coast, mountains, forests, a river, roads and towns, a compass rose), and the chest is warm oak and brass that shows in the candle-light.
 - **The party at the table.** Each member's portrait stands in a frame on the table; hover for name, level, class, hit points and purse, click for the sheet (players: their own).
@@ -159,6 +175,8 @@
 ## [0.19.0] — 2026-10-14
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 
 - **Hex Data shows the real tile on every hex, large, and can change it before a bake.** The header picture is 140 px with the hex filling it and the text beside it, and it is looked up for every hex (the bake's sprite, the tile the painted map draws, the saved deal, a painted copy of the map, the manifest), not just keyed ones. A **Tile** card on a numbered hex of a painted map has **Another tile** (a fresh draw, never a twin of its neighbours) and **Choose tile** (the terrain's tiles as pictures, with a **Tiles for** list to browse other terrains). It needs Shadowdark Extras 6.18.0 or later (`hex.getTilePool` and the `tile` repaint field, shadowdark-extras#228) and writes to the painted map; a baked scene shows the change when baked again.
 - **Bake map, from Hex Data, with no console.** The Tile card has a **Bake map** button that bakes the painted map into a new scene for play: ground under the keyed hexes, the bake, the ground taken away again whatever happened, a named scene and an offer to make it active. It needs Shadowdark Extras 6.18.0 or later (`hex.bakeMap`, shadowdark-extras#228) and the browser tab you press it in (the bake uses that computer's graphics); it warns first when the scene it stands in for has recorded hexes or tokens, which a new bake does not carry. Change the tiles you want first, then bake once: a baked scene draws no Tiles, so a change made afterwards waits for the next bake.
@@ -251,6 +269,8 @@ it needs.
 - **A step-by-step import wizard, and an update notice.** The wizard imports your books and builds the adventure maps, and the first load after an update tells every user what changed.
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Temporary hit points.** A character can now carry a pool of temp HP that damage spends before HP. The Player sheet has a **Temp HP** number under the HP box, the crawl strip shows `3/3 +2`, and `game.shadowdarkEnhancer.tempHp` (`of`, `set`, `grant`) lets other modules and macros grant them. Healing leaves the pool alone, a new grant replaces it only when larger, and HP is never raised above its maximum, so a hit no longer drops a character who was raised over their maximum back to it (the system clamps HP to the maximum on every hit). Shadowdark Extras spends the pool from its damage card and from its aura, template, duration-spell and focus-spell damage, from Extras 6.16.1, the release that closed shadowdark-extras#215; older Extras write hit points directly and do not.
 - **An update tells every user what changed.** The first time you load a world after the module updates, a short window lists the main additions in that release, how many changes and fixes came with it, and a link to the full release notes. It shows once per version per browser, and a brand-new install gets no window (there is nothing to be told about). When the GM has importable content waiting, the importer's offer to import it comes right after, so the two never stack. The list is read from this changelog; a `### Highlights` section in a release, when it has one, is what the window shows in place of the first eight additions.
 - **A new world is asked to run the quick import wizard first.** The GM of a world that has imported nothing (no finished wizard run, no linked book) now gets a prompt at load: **Open the quick wizard** or **Not now**. It is asked once per module release, so **Not now** is not a nag; the wizard stays at Crawl Bar > Tools > Importer. A world that has imported is not asked, and the update prompt for new importable content is unchanged.
@@ -1718,6 +1738,8 @@ page walks through it in order.
 ## [0.17.1] — 2026-09-15
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Players manage their own Luck tokens on the Crawl Strip.** Right-clicking
   the Luck pill on your own character adds a token. Until now only the GM
   could do that. Left-click still spends one. Left- or right-clicking another
@@ -1744,6 +1766,8 @@ page walks through it in order.
 ## [0.17.0] — 2026-09-14
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Search the Manage tree.** The review tree's toolbar has a search box
   beside the All / Still locked / Imported filter. Type a name, a book, or a
   page cite and the tree narrows to the rows that match, opening the folders
@@ -1849,6 +1873,8 @@ about ninety fixes, most of them things that only ever went wrong once you had
 a real library in your world.
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 
 #### Import everything
 
@@ -2018,6 +2044,8 @@ and what you have left as you spend it.
 ## [0.15.1] — 2026-08-26
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **The Duelist's Taunt now remembers itself.** *"When an enemy misses you with
   an attack, you have advantage on attacks against that enemy next round."* A
   talent nobody remembers mid-fight, because it depends on something that
@@ -2234,6 +2262,8 @@ and what you have left as you spend it.
 ## [0.15.0] — 2026-08-17
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **The Crawl Order tab is now the combat tracker, for a party out of combat.**
   It was a plain list with three buttons; it is now the same tool your table
   already knows. The rows are core's own tracker rows — portrait, name, and an
@@ -2424,6 +2454,8 @@ and what you have left as you spend it.
   are unchanged, and no other slot accepts free text.
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Wands and scrolls now cast from the crawl strip.** The strip's **Spells** tab
   listed only memorised spells, so a wand or a scroll — the way most of the party
   gets to cast anything — meant opening the sheet. Both now appear there: a wand
@@ -2885,6 +2917,8 @@ and what you have left as you spend it.
   captain (assigning a new one steps down the last).
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Crew roles on the boat sheet — Captain & Gunner.** Each occupant on the
   Passengers & Crew tab gets a role selector (Passenger / Captain / Gunner / Crew),
   shown as a badge. The **Gunner** is auto-selected as the operator when you fire a
@@ -2949,6 +2983,8 @@ and what you have left as you spend it.
   untouched.
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **A new world's shop is stocked out of the box.** "The Merchant - Base" is
   loaded as the live shop the first time a world loads, so the **Buy** tab has
   the core gear in it before you configure anything. This happens once: a world
@@ -3094,6 +3130,8 @@ and what you have left as you spend it.
 ## [0.12.0] — 2026-07-22
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Monster Creator level guidelines, in-place editing, and a token-HUD quick
   adjust.** The Creator now answers "what should a level-N Shadowdark monster
   look like?" A new **Level Baseline** section shows the target AC, HP, attack
@@ -3227,6 +3265,8 @@ and what you have left as you spend it.
 ## [0.11.0] — 2026-07-21
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Advance the crawl turn from the Crawl Strip.** The out-of-combat turn counter on the left of the strip is now a live control for the GM — the same **Next Turn** advance that lived only on the Crawl Bar. A small arrow beneath the turn number bumps the crawl forward (committing state and capturing fresh movement anchors exactly as the bar does), so you can keep the round moving without leaving the strip. Players still see a read-only counter.
 - **Light sources on the Crawl Strip.** Each player card now shows a small flame, just below the character's name, when that character is carrying a light source — so you can see at a glance who has a torch or lantern going. A **burning** source glows (the flame itself, no box), warming from gold toward red as it nears the end of its hour, with the minutes remaining in the tooltip (players see the countdown only where the system's *"show light remaining"* setting already allows it). An **unlit** source shows a dim ember. Click the flame to light or snuff it: a character's owner (or the GM) can light a carried torch, or put out the one that's burning, right from the strip — if several unlit sources are carried, a quick chooser asks which to light. Toggling runs through Shadowdark's own light flow, so the token's light, the chat notice, and the Light Tracker all update exactly as they do from the sheet, and only one source burns at a time. Cards for characters you don't own show the flame as a read-only indicator.
 
@@ -3271,6 +3311,8 @@ and what you have left as you spend it.
 **Source-guided PDF import** — the importer recognizes a large range of *Cursed Scroll* and *Western Reaches* content (classes, ancestries, backgrounds, spells, gear, monsters, roll tables) from **your own PDF paste** and files it cleanly, without hand-fixing the text. The module ships only names, source/page citations, formulas, and parsing structure — no rules text, no prepared documents, nothing encrypted. Plus **dedicated Class & Spell Importer workspaces**, **source-PDF deep links**, a much smarter **table importer**, and follow-ups to the **Monster Token Art Manager**.
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Magic Item Forge — Core Rulebook tables (Phase 1: weapons & armor).** The Forge gains a **Core Rulebook tables** mode (alongside the unchanged Manual mode) that reads your **own imported** Core magic-item tables from the managed `sde-tables` compendium — exactly like the Monster Generator unlock. Each set shows a live readiness badge (`locked` / `partial` / `ready` / `ambiguous` / `invalid`) with actionable diagnostics and an **Import … from Core Rulebook…** button that opens the seeded Importer Hub (Open PDF / Grab text / preview / strict persistence gate). Phase-1 sets: **Weapon** and **Armor** base recipes (Type + Bonus + Feature), independent **Benefit** and **Curse** riders, and independent **Item Virtue / Item Flaw / Personality Trait** details. Roll (real dice, posted to chat), pick from a dropdown, re-roll, or clear each table; the roll domain is validated range-aware (`1d20`=1..20, `1d16`=1..16, `1d12`=1..12, `2d6`=2..12) with complete, gapless, non-overlapping coverage. Only an **unambiguous whole-result +N (0..3)** from a Bonus table is mechanized — weapons get exactly two transferring Active Effects (`system.roll.attack.bonus.this` / `system.roll.attack.damage.this`, mode ADD), armor sets `system.ac.modifier`; a re-forged base never stacks duplicate bonus effects. Every other selection (Feature/Benefit/Curse/Virtue/Flaw/Personality) is appended as **escaped descriptive text with a visible "apply at the table" marker**; the rolled **Type** is a base-selector *hint only* and is never written into the item. Forged items record **provenance v2** — stable references only (`{manifestId, tableUuid, resultId, range}` + automation summary), never source prose. Base recipes import **all-or-nothing** (a missing/invalid/duplicate child table creates nothing — enforced at the persistence choke point behind both *Commit Tables* and *Commit All*); selections are re-validated against the live pack immediately before creation and any stale/changed selection blocks the forge, leaving state intact. Manual Weapon/Armor/Scroll/Wand forging is unchanged. Potion, Utility, Scroll, and Wand Core-table automation are intentionally **not** part of this phase.
 - **Treasure/Loot → Forge handoff.** Loot placeholders now carry a **stable `forgeType`** derived from the item's real Shadowdark type (not just its name), threaded into the Forge seed; legacy cards fall back to name inference for the initial seed only. Cancelling or a failed forge leaves the card unchanged; a successful forge swaps `uuid`/`name`/`img` and clears `forgeable`. Claiming/giving copies the full forged item (effects, identification, provenance, description, properties) exactly once.
 - **API (`game.shadowdarkEnhancer.forge`).** New read-only helpers: `forge.catalog()` (async live readiness), `forge.sets()` (set metadata), `forge.buildSetSeed(setKey)` / `forge.buildChildSeed(manifestId)` (Importer-Hub seeds). No persistent raw-prose API is exposed — result text is only ever your own imported content, read live.
@@ -3338,6 +3380,8 @@ and what you have left as you spend it.
 Two art features: a **Monster Token Art Manager** that skins the Shadowdark monster compendium with token art you already own, and **character portrait + token art** in the builder — with paths that work even for players who hold no file permissions.
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Monster Token Art Manager.** A GM-only **Monster Art** button on the Actors sidebar opens a manager that re-skins the `shadowdark.monsters` compendium through Foundry's core compendium-art system — it **references locally-installed art by path and never copies or bundles any artwork**. Art sources are auto-discovered from whatever you have installed: **Monster Manual** (with its dynamic ring + per-token scale), **Pathfinder/Paizo** (`pf2e-tokens`), **Forgotten Adventures** (`dnd5e`), and **Community Tokens**. Drag to order **source priority**, or pick art per-monster; the blend applies at runtime with no world relaunch (Apply / Re-skin placed tokens / Turn off). **Semantic aliases** map Shadowdark's reflavoured monsters to the right art (Brain Eater → Mind Flayer, Stingbat → Stirge, Grimlow → Grimlock, and more), and Shadowdark-original monsters are pinned to Community art. Scriptable via `game.shadowdarkEnhancer.tokenArt`.
 - **Portrait + token artwork on the Preview step.** Every build gets an **Artwork** card before *Create Character*, with four ways to set it, in ascending permission cost:
   - **Use Suggested Art** — one click applies the bundled class/ancestry portrait. No permissions, no setup.
@@ -3381,6 +3425,8 @@ Character-builder polish — table sources now "just work" with no setting, and 
 Rounds out the *Western Reaches* character-builder content, makes the whole suite portable (a full compendium export/import **and** refreshed unlock bundles), and adds merchant-shop quality-of-life on top of key character-builder fixes.
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Western Reaches content, as unlockable units.** The nine WR classes (Delver, Duelist, Green Knight, Kyzian Archer, Monk of Yag-Kesh, Necromancer, Paladin, Roustabout, Wyrdling) with their talents, activatable **Class Abilities**, spell lists and title tables; the Half-Elf ancestry; the full background set; WR gear (weapons, mithral shields); and the Necromancer / Diabolical spell-mishap tables. Shipped **encrypted** — book owners unlock by pasting the matching book text; no readable rules text ships in the module.
 - **Character-content unlock dashboard.** The Importer Hub reconciles a metadata manifest of the CS4–6 / *Western Reaches* character content against your world and offers a one-click **Unlock** for missing entries.
 - **Portable suite bundle.** Export/import now covers every Character-Options pack (classes, talents, class abilities, spells, backgrounds, ancestries) alongside items and tables, so an entire suite moves to another world with all cross-references intact.
@@ -3404,6 +3450,8 @@ Rounds out the *Western Reaches* character-builder content, makes the whole suit
 Introduces the guided Character Builder, hardens the player-facing socket paths (shop, loot, drops) against crafted payloads and duplicate processing, and moves releases to a tag-driven GitHub workflow.
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Character Builder.** A guided, rulebook-styled character creator: Abilities → Ancestry → Origins (Background / Alignment / Deity) → Class → HP & Gold → Gear → Preview. Highlights: ancestry pages with book-style trait text and one-click trait picks; inline spell previews; a categorized, class-restricted gear shop with a coin budget; **talent choices made inside the builder** (Weapon Mastery, Armor Mastery, etc. — no system dialog at create); bonus creation rolls (Human Ambitious, patron boons, talent-linked tables); ancestry effects honored structurally (e.g. Dwarf Stout rolls HP with advantage and gets +2 max HP without double-counting); GM-configurable Name / Trinket / Background / Deity roll-table sources via a settings menu; and a GM hand-off when the player lacks actor-create permission — now with a clear error when no GM is online.
 - **Development tooling.** `package.json`, ESLint (flat config with Foundry globals), a node test suite for the pure helpers (coins, statblock parser, session recap, party XP, forge), and GitHub Actions **CI** (lint + test on every push).
 - **Tag-driven releases.** Pushing a `vX.Y.Z` tag stamps the version into `module.json`, builds `module.zip`, and publishes the GitHub release the manifest URLs point at.
@@ -3434,6 +3482,8 @@ Introduces the guided Character Builder, hardens the player-facing socket paths 
 Rebuilds the Magic Item Forge so forged items actually apply their bonuses, adds item & coin drops with canvas pickup, and introduces Mount & Boat actor sheets.
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Item & coin drops with canvas pickup.** Drag an inventory item onto the canvas to spawn a pickup-able token; another character grabs it from a **Token HUD** button. Stackable drops prompt for a quantity and auto-stack onto a matching item on pickup (by name + type) instead of creating a duplicate. The GM can also drop items straight from the world or a compendium (no owning actor, no inventory decrement). Coins get a GM **"Drop Coins…"** button on the Loot Generator (plus a per-result button when a rolled result contains coins) — pickup **adds** to the recipient's `system.coins`. Ported from Vagabond Crawler and re-adapted to Shadowdark (physical-item whitelist, light sources excluded, drops logged to Session Recap).
 - **Mount & Boat actor sub-types.** Two new Actor types — `mount` and `boat` — with dedicated sheets and shared Occupants / Inventory / Description tabs, for the *Western Reaches* mounts, warband units, boats, and siege vehicles. The Mount type reuses the Shadowdark system's own NPC data model and sheet.
 - **Magic Item Forge — per-class spell folders, tier filter, and spell pop-out.** The scroll/wand spell selector now groups its spells into collapsible **per-class folders** (with count badges and persisted open/closed state), adds a **tier (level) filter** chip row that composes with the text search, and gives each spell row a **pop-out** button that opens the spell's sheet so you can read it before picking.
@@ -3458,6 +3508,8 @@ Rebuilds the Magic Item Forge so forged items actually apply their bonuses, adds
 Rebuilds the Importer as a single-view tool, adds spell import, and trims the crawl bar.
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Import spells from pasted text.** Paste a Shadowdark spell block (name, `Tier N, Class`, `Duration:`, `Range:`, and its description) and it becomes a real **Spell** item in your `sde-items` compendium — tier, range, and duration mapped to the system's fields, the class name resolved to your installed class (system packs first; left unlinked with a notice if it isn't found), and a damage roll picked up when the text says e.g. "deals 1d6 damage". Spells parse alongside monsters / items / tables in a mixed paste, or on their own. Edit any field in the preview before committing.
 
 ### Changed
@@ -3478,6 +3530,8 @@ Rebuilds the Importer as a single-view tool, adds spell import, and trims the cr
 Adds three player-facing systems — a **Merchant Shop**, a **Party XP** award tool, and a per-session **Session Recap** — plus multi-GM correctness fixes.
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Merchant Shop.** A GM-run shop (crawl bar → **Forge & Loot → Merchant Shop**, or the crawl strip's **Merchant** button) that opens for every player at once. Two inventory modes — a compendium-backed catalog (gear + magic items) or an NPC actor's own inventory. Players **buy** (coins deducted, item created) and **sell** (item removed, coins added at a configurable sell ratio) against their character's `system.coins`, with a per-transaction log exportable to Discord. Ported from Vagabond Crawler and re-adapted to Shadowdark currency (1gp = 10sp = 100cp).
 - **Party XP award tool.** A standalone GM window (crawl bar → **Forge & Loot → Party XP**, or `game.shadowdarkEnhancer.partyXp.open()`) that awards XP to the whole party at once. Drag any item onto it to use its XP value — a value you've tagged on the item wins, otherwise it falls back to the loot-quality score (Poor 0 / Normal 1 / Fabulous 3 / Legendary 10) — or just type an amount. Tick **Save this XP value onto the item** to remember it on the item for next time. The full amount is granted to **each** selected character (Shadowdark RAW — treasure XP isn't split); a chat card summarizes old→new XP and flags anyone who's reached the 10-XP level-up threshold. Writes only `system.level.xp` (never auto-levels). Fires a `shadowdark-enhancer.partyXpAwarded` hook.
 - **Session Recap.** A per-session tracker (crawl bar → **Recap**, or `game.shadowdarkEnhancer.recap.open()`) with a tabbed window — Overview / Combat / Loot / XP / History — and a **Copy for Discord** markdown export. Tracking is tied to the crawl: starting a crawl offers to begin/continue a session, ending it offers to save/pause/discard (saved sessions go to History). It captures, with no extra clicks: **loot** claims per player, **XP** awards (from the Party XP tool), **combat** encounters (rounds, enemy rosters, defeated, participants), **per-PC roll stats** (hit-rate, nat 20/1, avg d20, check pass-rate — read from Shadowdark's structured roll data), **damage & kills** (via the Damage Log module), **merchant** sales/purchases, and random-**encounter checks**. In multi-GM worlds only the active GM records (no double-counting).
@@ -3493,6 +3547,8 @@ Adds three player-facing systems — a **Merchant Shop**, a **Party XP** award t
 Adds **Western Reaches (Player's Guide)** coverage to the importer catalog, plus reconcile fixes.
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Western Reaches (Player's Guide) catalog.** All six importer tabs now cover the *Player's Guide to the Western Reaches*: its spells, gear / weapons / armor / poisons / boats / siege, mounts & warband units, lore / deity / patron / gameplay journal sections, the 9 new classes + Half-Elf ancestry, and its random tables (ancestry names & trinkets, backgrounds, secrets, faction generator, spell mishaps, carousing, and the per-class talent tables). Each row reconciles against your world into **in-system / imported / missing** like the rest of the catalog. New `pgwr` source id with its own "Western Reaches" source-filter chip.
 
 ### Fixed
@@ -3510,6 +3566,8 @@ Adds **Western Reaches (Player's Guide)** coverage to the importer catalog, plus
 Bundles the previously-unreleased v0.5 (importer hub completion) and v0.6 (catalog-driven dashboards) work.
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Six-tab importer hub.** The hub now carries a management dashboard for every document type — **Import / Tables / Monsters / Items / Journal / Scenes** — replacing the earlier Import + Tables + Monsters layout. Journal and Scenes tabs show per-crawl deploy/backup and pin-resolution status above their catalogs.
 - **Catalog-driven dashboards (Monsters / Items / Journal / Scenes).** Each tab now works like the Tables tab: a content-free DRAFT manifest of what each Cursed Scroll contains is reconciled against your world (system compendia + the managed suite) into **in-system / imported / missing**, shown as collapsible source→category groups with status-filter chips. Missing rows carry an **Import** button that seeds the Import-tab paste box. Loose name matching lets a DRAFT name still resolve to a differently-dressed world document.
 - **Global source filter.** A source-facet filter below the tabs scopes every dashboard at once (Core / CS1–CS6 / Western Reaches).
@@ -3526,6 +3584,8 @@ Bundles the previously-unreleased v0.5 (importer hub completion) and v0.6 (catal
 ## [0.4.0] — 2026-06-17
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Cursed Scroll adventure import.** Paste a hexcrawl key and the importer recognizes per-hex entries (clustered statblock/lore anchors), builds editable drafts, and commits them as a "Hexcrawl" journal entry in the managed suite — with real page-UUID `@UUID` cross-links between hexes (out-of-set references stay plain text).
 - **Scene builder & map pins.** A GM uploads an adventure map and the module deploys a calibrated gridless Scene (Level-document background) with Note pins bound to the imported journal pages, using a two-click calibration against the map's own hex lattice. Multi-row maps split into linked North/South scenes.
 - **Numbered location maps & cross-linking.** City and keyed-location maps support numbered location pins with a journal-page cross-link sweep that mirrors the table re-link pass (idempotent, link-preserving), plus a bundle round-trip proof for the new content.
@@ -3540,6 +3600,8 @@ Bundles the previously-unreleased v0.5 (importer hub completion) and v0.6 (catal
 ## [0.3.0] — 2026-06-11
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Managed compendium suite.** The module now owns one world compendium per imported document type (Actors / Items / Roll Tables / Journals / Scenes) under a "Shadowdark Enhancer" sidebar folder, organized by source (CS1–CS6, Custom). ALL imported content lives in the suite and is rolled/read directly from the packs — nothing materializes into the world, keeping player load times lean. One-click migrations move pre-existing imported actors and tables into the suite (originals preserved in `_Backup (pre-suite)` folders — never deleted).
 - **Importer hub.** The crawl-bar "Roll Tables" button is now **Importer**: a three-tab hub (Import / Tables / Monsters). The Import tab is a universal paste box — Ctrl+A an entire PDF, paste once, and a deterministic segmenter routes statblocks to a Monsters grid, dice tables to a Tables preview, and item entries to an Items grid, with an always-visible Skipped list (nothing silently dropped). Per-section commits or one Import-all.
 - **Bulk items importer.** Magic items (recognized by Benefit/Bonus/Curse/Personality riders) and gear lines (recognized by cost patterns) parse into editable drafts and commit to the items compendium with conflict handling. Imported items resolve in loot/treasure linking the same way imported monsters resolve in encounters (system compendium wins on name clash).
@@ -3561,6 +3623,8 @@ Bundles the previously-unreleased v0.5 (importer hub completion) and v0.6 (catal
 ## [0.2.3] — 2026-06-10
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Bulk Monster Importer.** Paste a raw statblock dump (even a full-PDF Ctrl+A copy) into the new importer: a deterministic local parser turns it into per-monster editable drafts (low-confidence fields flagged), a preview/edit grid lets the GM correct anything, and a visible "skipped blocks" list shows everything the parser left out — nothing is silently dropped. Creating files the NPCs into a managed world compendium with per-name conflict handling.
 - **Imported monsters auto-link in encounter tables.** `MonsterLinker` now indexes the imported world pack alongside the system bestiary (Core wins on name clash), so Cursed Scroll / Western Reaches encounter tables resolve `@UUID` links to your imported monsters automatically.
 - **In-place backfill for previously imported monsters.** A new "Backfill existing…" action on the importer (plus a headless `game.shadowdarkEnhancer.monsters.backfill()` API) upgrades already-imported NPC actors to full fidelity — Title-Cased attack names, system-default icons, real functional Spell items, auto-resolved art, and the complete stat-block Description — without re-importing and without touching user edits. Dry-run preview first, idempotent on re-run, never deletes a pack.
@@ -3576,6 +3640,8 @@ Bundles the previously-unreleased v0.5 (importer hub completion) and v0.6 (catal
 ## [0.2.2] — 2026-06-08
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Roll Tables hub: catalog extended through Cursed Scroll #1–#6.** The shipped table manifest grows from 162 (Core only) to **268** canonical tables — adding Cursed Scroll #1 (18), #2 (32), #3 (14), #4 (20), #5 (11), and #6 (11). The hub's source chips now populate `CS1`–`CS6` with their counts, and every CS table shows its status (in-system / imported / missing) and page · die · source like the Core entries.
 
 ### Changed
@@ -3585,6 +3651,8 @@ Bundles the previously-unreleased v0.5 (importer hub completion) and v0.6 (catal
 ## [0.2.1] — 2026-06-07
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Roll Tables hub: Import moved in as a second tab.** The hub is now a two-tab window — **Dashboard** + **Import**. The paste-parse-preview-create importer (and its matrix/grid splitting, loot-row linking, and manifest seeding) moved out of the Encounter Roller into the hub; a Dashboard row's **Import** button opens the Import tab pre-seeded, in-window. The Encounter Roller drops back to four tabs and the old cross-window bridge is retired.
 - **Roll Tables hub: search box.** A search field filters the dashboard by name, source, category, sub-category, and page. It composes with the status and source chips and hides non-matching rows (and now-empty sub-categories/categories).
 - **Roll Tables hub: collapsible sub-categories.** Each sub-category is now its own `<details>` with a caret and a count, so it can be folded independently — matching the category sections.
@@ -3605,6 +3673,8 @@ Bundles the previously-unreleased v0.5 (importer hub completion) and v0.6 (catal
 ## [0.2.0] — 2026-06-06
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Random Encounter system — Phase 1 Slices 1a + 1b.** New `Encounter` button on the Crawl Bar (replaces the disabled placeholder); the old `shadowdark-crawl-helper` module is no longer needed.
   - **Left-click** opens the Encounter Roller window (4-tab ApplicationV2 — Roll Tables tab functional in 1b; Build Table / Browse NPCs / Monster Creator render as labeled stubs so the UI shape is locked from day one).
   - **Right-click** opens a custom context menu with the Encounter Check, an adjustable d6 threshold (1–5 in 6), and the current active-table label with a clear button.
@@ -3695,6 +3765,8 @@ Bundles the previously-unreleased v0.5 (importer hub completion) and v0.6 (catal
 ## [0.1.22] — 2026-05-15
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Out-of-combat initiative during crawl rounds.** Each PC card in crawl mode now shows the same per-card blue d20 dice button — click rolls `1d20 + system.roll.initiative.bonus` (advantage applied via the system helper) through `Roll#toMessage`, so the chat card and Dice So Nice both fire just like a combat initiative roll. Result stored in `CrawlState.oocInitiative` and the strip cards reorder by initiative descending. Useful for surprise/reaction order, marching order checks, anything that needs initiative without firing up the combat tracker.
 - **"Reset Init" button on the crawl bar** (visible only when at least one OoC initiative roll is stored). Clears `oocInitiative` so the dice buttons return on each card for a fresh round.
 
@@ -3716,6 +3788,8 @@ Bundles the previously-unreleased v0.5 (importer hub completion) and v0.6 (catal
 ## [0.1.18] — 2026-05-15
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Per-card Roll Initiative dice button.** In combat, every combatant card whose `initiative` is null and whose actor the user owns (or the GM) now shows a glowing blue d20 in the top-right corner. Clicking it calls `combatant.rollInitiative()` and the button disappears once an initiative is set. Pulses gently to invite the click.
 
 ## [0.1.17] — 2026-05-15
@@ -3750,6 +3824,8 @@ Bundles the previously-unreleased v0.5 (importer hub completion) and v0.6 (catal
 - **Luck pill is now click-to-spend.** Clicking the shamrock pill on the strip calls `actor.system.useLuckToken()` and re-renders. Cursor + hover styling applied only when there's actually a token to spend.
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **AC pill on every card** (PC + NPC). Reads `actor.system.attributes.ac.value`. Renders as a small `AC 16` pill before the Luck/Movement pills. NPCs without AC fall back gracefully (no pill rendered).
 - **PC Abilities tab** in the per-combatant action menu. New third tab (after Weapons / Spells) listing `Talent` and `Class Ability` items. Clicking dispatches to `actor.system.useAbility(itemUuid)` — passive talents (like "Ambitious") open a description card, active ones (like Avorn's "Petrifying Gaze") trigger their roll/check. Tabs hide when empty, so a Cleric without spells shows only Weapons + Abilities.
 
@@ -3761,6 +3837,8 @@ Bundles the previously-unreleased v0.5 (importer hub completion) and v0.6 (catal
 ## [0.1.10] — 2026-05-15
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Per-NPC combat speed from `actor.system.move`.** NPCs in combat now use their statblock movement enum to compute the budget instead of the flat `combatMovementDefault` (30 ft) that PCs use. Mapping (from `shadowdark.config.NPC_MOVES`):
 
   | `system.move` | ft |
@@ -3785,6 +3863,8 @@ Bundles the previously-unreleased v0.5 (importer hub completion) and v0.6 (catal
 - **Movement readout now shows over-cap overflow as a negative.** Previous versions floored `moveRemaining` at 0 once a token exceeded its budget — losing the information about how far over they went. When enforcement is off (the default for combat), the strip now displays the overflow as a negative number: e.g. moved 50 ft with a 30 ft budget renders as `-20/30ft` in red. Crawl enforcement (on by default) still blocks moves that would exceed budget, so crawl mode rarely goes negative unless the GM turns enforcement off.
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - `.sde-strip-pill-over` CSS class — applied to the Mv pill when `moveRemaining < 0`. Red text, soft red background, bold weight, red walking icon. Stands out at a glance vs. the normal green pill.
 
 ## [0.1.8] — 2026-05-15
@@ -3798,6 +3878,8 @@ Bundles the previously-unreleased v0.5 (importer hub completion) and v0.6 (catal
 - **Rollback teleports + refunds.** The "Rollback Movement" token-HUD button teleports the token back to its turn-start position (with `teleport: true, animate: false` to bypass walls and skip movement accounting) and refunds the full base speed. Player clicks relay to the GM over the module socket.
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **`combatEnforceBudget` setting** (default `false`). Mirrors `oocEnforceBudget` for combat mode. Off by default — Shadowdark combat traditionally relies on player honesty, not hard enforcement.
 - **`MovementTracker.remainingFor(tokenDoc, mode)`** — reads the per-token `moveRemaining` flag directly, falling back to the full mode budget when unset. The strip's `_extractData` now uses this instead of computing `budget - used`.
 - **`controlToken` hook** clears stale ruler ghosts when token selection changes.
@@ -3832,6 +3914,8 @@ Bundles the previously-unreleased v0.5 (importer hub completion) and v0.6 (catal
 ## [0.1.5] — 2026-05-15
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - **Game Master card in crawl mode** — out-of-combat strip now always renders a synthetic GM card at the end of the heroes row (cowled figure + crown badge). Represents the GM's turn in the crawl loop (encounter rolls, light ticks, etc.). Hidden in combat mode where Foundry's tracker drives turn order.
 
 ## [0.1.4] — 2026-05-15
@@ -3846,11 +3930,15 @@ Bundles the previously-unreleased v0.5 (importer hub completion) and v0.6 (catal
 - **Crawl-mode strip is now opt-in via Add Tokens.** Previously the strip auto-included every Player token on the scene. Now `CrawlState.members` holds the explicit roster, populated by the bar's "Add Tokens" button when in crawl mode (mode-aware: combat mode still adds to the combat tracker). Starting a Crawl initializes with an empty roster; Ending a Crawl clears it.
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 - `CrawlState.members` (array of token IDs) + `addMembers(ids)` / `removeMember(id)` / `clearMembers()` mutators.
 
 ## [0.1.3] — 2026-05-15
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 
 - **Action menu HUD dropdown** (ported from Vagabond Crawler's `npc-action-menu.mjs` UI shell). During combat, each owned combatant card shows a hover-revealed tab strip BELOW the card:
   - **NPCs** → `[Actions] [Abilities]` — Actions tab lists `NPC Attack` + `NPC Special Attack` items (with damage label, e.g. "Claws  1d4 piercing"); Abilities tab lists `NPC Feature` items.
@@ -3882,6 +3970,8 @@ Bundles the previously-unreleased v0.5 (importer hub completion) and v0.6 (catal
 
 ### Added
 
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
+
 - **M2 placeholder buttons** (Encounter, Lights, Rest, Forge & Loot) rendered in the crawl bar with the `.sde-bar-disabled` class — dimmed but visible to preserve the bar's visual rhythm. Clicking shows a "coming in a later milestone" notification.
 - **Combat-mode strip controls** in the left badge: prev/next round + prev/next turn buttons stacked around the round number.
 - **Activate / End Turn buttons** on combatant cards (GM only), revealed on hover.
@@ -3912,6 +4002,8 @@ Bundles the previously-unreleased v0.5 (importer hub completion) and v0.6 (catal
 First milestone: bottom-anchored Crawl Strip for Shadowdark RPG.
 
 ### Added
+
+- **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. The system lists each attack separately and keeps the "and" / "or" only in the description.
 
 - Bottom-anchored Crawl Strip mounted at the bottom of the canvas. Mode-aware header (off / CRAWL / COMBAT).
 - Three-state mode model (`off` / `crawl` / `combat`) with world-setting persistence + socket sync. Custom `sde.stateChanged` hook for subscribers.
