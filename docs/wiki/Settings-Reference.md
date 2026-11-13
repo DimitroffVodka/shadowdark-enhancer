@@ -64,7 +64,9 @@ See [Monster Level Guidelines](Monster-Level-Guidelines.md).
 
 Whether or not that setting is on, the Attacks box on an NPC sheet opens with
 the monster's options in the book's words: **Each turn: 2 Claw and 1 Bite**,
-or for a monster with a choice, **Each turn, one of:** and an option on each row. It is read from the ATK line in the
+or for a monster with a choice, **Each turn, one of:** and an option on each row.
+Click an option to make all of its attacks at your target, without the roll
+prompts; a special attack with no roll posts its card. It is read from the ATK line in the
 monster's description, and it is the line a monster playing its own turn follows.
 
 What a monster playing its own turn does not do: use special attacks, features

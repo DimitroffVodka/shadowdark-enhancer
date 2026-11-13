@@ -10,7 +10,11 @@ import { attackRoutines } from "./auto-npc-core.mjs";
  * ATK line of the description (see attackRoutines), which is also what a
  * monster playing its own turn follows, so the line shown is the line played.
  *
- * ponytail: read-only, and the system's NPC sheet only. Mounts and warbands
+ * Each option is a button: it makes every attack of that routine at the GM's
+ * target, as many times as the sheet says, and posts the card of a special
+ * attack that has no roll, which is what clicking those rows one by one does.
+ *
+ * ponytail: the grouping cannot be edited, and the system's NPC sheet only. Mounts and warbands
  * (npc-stat-sheet.mjs) do not get the line; add it to their attacks partial
  * if they need it.
  */
@@ -23,7 +27,9 @@ function inject(actor, root) {
   const content = root.querySelector('[data-item-type="NPC Attack"]')?.closest(".SD-box")?.querySelector(".content");
   if (!content || content.querySelector(".sde-attack-options")) return;
   const items = actor.items.filter(i => i.type === "NPC Attack" || i.type === "NPC Special Attack")
-    .map(i => ({ name: i.name, num: i.system.attack?.num ?? 1 }));
+    // An NPC Attack always rolls; a special attack rolls only when it has a to-hit
+    // bonus, the system's own test (its npc-special-attack partial).
+    .map(i => ({ id: i.id, name: i.name, num: i.system.attack?.num ?? 1, rolls: i.type === "NPC Attack" || !!i.system.bonuses?.attackBonus }));
   const routines = attackRoutines(items, actor.system.notes);
   if (!routines.length) return;
 
@@ -39,6 +45,15 @@ function inject(actor, root) {
   const and = game.i18n.localize("SDE.attackOptions.and");
   for (const routine of routines) {
     const row = document.createElement(choice ? "li" : "span");
+    // "1 spell" names nothing on this tab to use, so a row of only that stays plain text.
+    if (routine.some(e => e.attack)) {
+      const dice = document.createElement("i");
+      dice.className = "fas fa-dice-d20";
+      row.append(dice, " ");
+      row.classList.add("sde-attack-option");   // not the system's "rollable": that one restyles every <i> inside it
+      row.dataset.tooltip = game.i18n.localize("SDE.attackOptions.use");
+      row.addEventListener("click", () => void useRoutine(actor, routine, root));
+    }
     routine.forEach((e, k) => {
       if (k) { const join = document.createElement("i"); join.textContent = and; row.append(" ", join, " "); }
       row.append(`${e.count} ${title(e.name)}`);
@@ -48,4 +63,14 @@ function inject(actor, root) {
   // A choice the description never stated: say so, the GM may know better.
   if (routines.length > 1 && routines.some(r => r[0].assumed)) line.dataset.tooltip = game.i18n.localize("SDE.attackOptions.assumed");
   content.prepend(line);
+}
+
+/** Make every attack of a routine, in the line's order. Prompts are skipped: the rows below are there for a careful roll. */
+async function useRoutine(actor, routine, root) {
+  for (const { attack } of routine) {
+    if (!attack) continue;
+    if (attack.rolls) for (let n = 0; n < attack.num; n++) await actor.system.rollAttack(attack.id, { skipPrompt: true });
+    // No roll to make: the sheet's own row posts its card.
+    else root.querySelector(`[data-action="display-feature"][data-item-id="${attack.id}"]`)?.click();
+  }
 }
