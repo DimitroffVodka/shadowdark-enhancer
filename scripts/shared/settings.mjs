@@ -1023,6 +1023,20 @@ export function registerSettings() {
     default: true,
   });
 
+  game.settings.register(MODULE_ID, "autoNpcCombat", {
+    name: "SDE.settings.autoNpcCombat.name",
+    hint: "SDE.settings.autoNpcCombat.hint",
+    scope: "world",
+    config: false,
+    type: String,
+    choices: {
+      off: "SDE.settings.autoNpcCombat.off",
+      act: "SDE.settings.autoNpcCombat.act",
+      auto: "SDE.settings.autoNpcCombat.auto",
+    },
+    default: "off",
+  });
+
   game.settings.register(MODULE_ID, "tauntAutomate", {
     name: "SDE.settings.tauntAutomate.name",
     hint: "SDE.settings.tauntAutomate.hint",

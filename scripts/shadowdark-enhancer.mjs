@@ -65,6 +65,8 @@ import { StatRiders } from "./stat-damage/stat-riders.mjs";
 import { CrawlBar }      from "./crawl-bar/crawl-bar.mjs";
 import { registerHiddenSync } from "./crawl-strip/hidden-sync.mjs";
 import { registerTurnSkip } from "./crawl-strip/turn-skip.mjs";
+import { registerAutoNpc } from "./crawl-strip/auto-npc.mjs";
+import { registerNpcAttackOptions } from "./crawl-strip/npc-attack-options.mjs";
 import { MovementTracker } from "./crawl-strip/movement-tracker.mjs";
 import { registerMountedTokens } from "./mounted/mounted-tokens.mjs";
 import { EncounterCheck } from "./encounter/encounter-check.mjs";
@@ -150,7 +152,7 @@ import { initRivalClassTable } from "./forge-loot/rival-class-table-adapter.mjs"
 // templates, producing unstyled block-flow UI. Keep the manifest stylesheet as
 // the startup fallback, then layer a content-addressed copy above it. The layout
 // contract test requires this revision to change whenever the CSS file changes.
-const STYLESHEET_REV = "2fdaf5c514f4";
+const STYLESHEET_REV = "ca354766763c";
 
 // The same problem for the SCRIPTS, which cannot be solved the same way: their
 // URLs come from the manifest, which Foundry validates as real package paths,
@@ -165,7 +167,7 @@ const STYLESHEET_REV = "2fdaf5c514f4";
 // stale); module.json carries the same hash and is fetched fresh at runtime. A
 // mismatch is a stale cache by construction — it cannot be anything else. Both
 // stamps are written by `npm run inventory` and gated by `inventory:check`.
-const BUILD_REV = "6aea8637e6dc";
+const BUILD_REV = "4a99dcf45eb3";
 
 /**
  * Tell the user when their browser is running an old build of this module, and
@@ -1243,6 +1245,8 @@ Hooks.once("ready", () => {
   refreshTracker();
   registerHiddenSync();
   registerTurnSkip();
+  registerAutoNpc();
+  registerNpcAttackOptions();
   // Seed the char-builder Name/Trinket table sources from the legacy boolean
   // settings (one-shot, GM-only). Fire-and-forget — errors log inside.
   ClassAbilityUses.init();

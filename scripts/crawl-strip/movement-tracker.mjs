@@ -81,7 +81,7 @@ const freeCrawl = () => crawlFree(CrawlState.mode);
  *
  * Returns null when the value isn't recognized so callers can fall back.
  */
-function _npcMoveToFt(moveValue) {
+export function npcMoveToFt(moveValue) {
   if (typeof moveValue !== "string") return null;
   switch (moveValue) {
     case "none":       return 0;
@@ -117,7 +117,7 @@ function _getBaseSpeed(actor, _tokenDoc = null) {
 
   // Combat — NPCs use their per-statblock move (a mount's or a warband's too: the NPC model)
   if (actor.system?.isNPC) {
-    const ft = _npcMoveToFt(actor.system?.move);
+    const ft = npcMoveToFt(actor.system?.move);
     if (typeof ft === "number") return ft;
     // Special / unknown / missing → combat default
   }

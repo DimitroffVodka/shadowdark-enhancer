@@ -6232,3 +6232,10 @@ body.sde-table-up #shadowdark-enhancer-strip, body.sde-table-up #shadowdark-enha
 .hxf-modes .ui-btn.on { background: var(--ui-btn-bg); border-color: var(--ui-btn-bg); color: var(--ui-btn-fg); }
 .hxf input[type="range"] { width: 100%; }
 .hxf-whose { margin: 0; }
+
+/* NPC sheet: the monster's attack options above its attack list (npc-attack-options.mjs).
+   Colours come from the sheet (currentColor) so it follows the system's own theme. */
+.sde-attack-options { margin: 0 0 6px; padding: 5px 8px; border-left: 3px solid currentColor; background: color-mix(in srgb, currentColor 10%, transparent); font-size: 1.15em; line-height: 1.35; font-weight: bold; }
+.sde-attack-options b { margin-right: 6px; font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.75; }
+.sde-attack-options li { margin-left: 1.2em; list-style: disc; }
+.sde-attack-options i { font-style: normal; font-weight: normal; opacity: 0.8; }

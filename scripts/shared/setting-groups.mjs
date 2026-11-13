@@ -52,6 +52,7 @@ export const SETTING_GROUPS = [
       entries: [
         { menu: "monsterSpellLibrary", icon: "fa-solid fa-book-sparkles" },
         { menu: "levelGuidelines", icon: "fa-solid fa-scale-balanced" },
+        "autoNpcCombat",
       ],
     }],
   },
