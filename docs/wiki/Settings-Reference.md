@@ -68,8 +68,9 @@ or for a monster with a choice, **Each turn, one of:** and an option on each row
 Each attack named is a button for one swing (shift skips the roll prompt); a
 special attack with no roll posts its card. The panel keeps count for the turn:
 "2 Claw" reads "1 Claw" after a swing and is struck out when spent, and the
-options you did not take are dimmed. The count starts again when the turn
-changes, or from the small reset arrow outside combat. Nothing is locked: a
+options you did not take are dimmed. It counts only while the monster is in a
+running combat; outside one the buttons just roll. The count starts again when
+the turn changes, or from the small reset arrow. Nothing is locked: a
 spent attack still rolls. It is read from the ATK line in the
 monster's description, and it is the line a monster playing its own turn follows.
 
