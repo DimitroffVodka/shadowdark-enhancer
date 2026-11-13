@@ -14,7 +14,8 @@ import { attackRoutines, routineTally } from "./auto-npc-core.mjs";
  * (shift skips the prompt), or posts the card of a special attack that has no
  * roll. The panel keeps the tally: "2 Claw" reads "1 Claw" after a swing and
  * is struck out when spent, and once one option of a choice is started the
- * others are dimmed. Nothing is locked; a spent attack still rolls.
+ * others are dimmed. Nothing is locked; a spent attack still rolls. It counts
+ * only while the monster is in a started combat; outside one the buttons just roll.
  *
  * ponytail: the tally is this browser tab's memory. It is not shared with a
  * second GM and a reload forgets it; move it to an actor flag if that matters.
@@ -32,12 +33,17 @@ const rootOf = app => app.element?.[0] ?? app.element;
 export function registerNpcAttackOptions() {
   Hooks.on("renderActorSheet", (app, html) => inject(app.actor, html?.querySelectorAll ? html : html?.[0]));
   // A new turn is a clean slate for everyone: whoever is up next has made no attacks yet.
-  Hooks.on("updateCombat", (combat, changes) => {
-    if ((changes.round === undefined && changes.turn === undefined) || !_used.size) return;
+  const newTurn = () => {
+    if (!_used.size) return;
     _used.clear();
     for (const app of npcSheets()) inject(app.actor, rootOf(app));
-  });
+  };
+  Hooks.on("updateCombat", (combat, changes) => { if (changes.round !== undefined || changes.turn !== undefined) newTurn(); });
+  Hooks.on("deleteCombat", newTurn);
 }
+
+// Turns only exist while the tracker runs, so that is the only time there is anything to count.
+const inCombat = actor => game.combats.some(c => c.started && c.combatants.some(k => k.actor?.uuid === actor.uuid));
 
 function inject(actor, root) {
   if (actor?.type !== "NPC" || !root) return;
@@ -60,7 +66,7 @@ function inject(actor, root) {
   label.textContent = choice ? game.i18n.localize("SDE.attackOptions.choose") : game.i18n.localize("SDE.attackOptions.label");
   panel.append(label);
   if (_used.has(actor.uuid)) {
-    // Out of combat nothing ends the turn, so the GM does.
+    // For a misclick, or a swing that should not have counted.
     const reset = document.createElement("a");
     reset.className = "sde-attack-options-reset fas fa-rotate-left";
     reset.dataset.tooltip = game.i18n.localize("SDE.attackOptions.reset");
@@ -98,6 +104,7 @@ async function swing(actor, attack, root, skipPrompt) {
     if (await actor.system.rollAttack(attack.id, { skipPrompt }) === false) return;
   // No roll to make: the sheet's own row posts its card.
   } else root.querySelector(`[data-action="display-feature"][data-item-id="${attack.id}"]`)?.click();
+  if (!inCombat(actor)) return;
   if (!_used.has(actor.uuid)) _used.set(actor.uuid, new Map());
   _used.get(actor.uuid).set(attack.id, usedOf(actor)(attack) + 1);
   // The same actor can be open in more than one window; none of them re-render for this.
