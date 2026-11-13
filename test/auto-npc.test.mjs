@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attackRoutines, bestRoutine, gapFeet, nearest, overlaps, planStop } from "../scripts/crawl-strip/auto-npc-core.mjs";
+import { attackRoutines, bestRoutine, gapFeet, nearest, overlaps, planStop, routineTally } from "../scripts/crawl-strip/auto-npc-core.mjs";
 
 const sq = (col, row, size = 1) => ({ x: col * 100, y: row * 100, width: size * 100, height: size * 100 });
 const feet = (a, b) => gapFeet(a, b, 100, 5);
@@ -76,4 +76,16 @@ test("a walk stops where an attack first reaches, inside the move, never on a ta
 test("overlap is shared ground, not a shared edge", () => {
   assert.equal(overlaps(sq(0, 0), sq(1, 0)), false);
   assert.equal(overlaps(sq(0, 0, 2), sq(1, 1)), true);
+});
+
+test("the sheet's tally counts swings down and passes over the options not taken", () => {
+  const claw = atk("Claw", ["close"], 2), bite = atk("Bite"), tail = atk("Tail"), bolt = atk("Lightning Bolt");
+  const routines = attackRoutines([claw, bite, tail, bolt], "ATK 2 claw +3 (1d6) and 1 bite +3 (1d8) or 1 tail +3 (1d10) or 1d4 lightning bolt, MV near");
+  const view = used => routineTally(routines, a => used[a.name] ?? 0).map(r => `${r.passed ? "passed " : ""}${r.entries.map(e => `${e.left}${e.done ? "!" : ""} ${e.name}`).join(" + ")}`);
+  assert.deepEqual(view({}), ["2 Claw + 1 Bite", "1 Tail", "null Lightning Bolt"], "nothing swung: nothing passed, dice have no number");
+  assert.deepEqual(view({ Claw: 1 }), ["1 Claw + 1 Bite", "passed 1 Tail", "passed null Lightning Bolt"]);
+  assert.deepEqual(view({ Claw: 3, Bite: 1 }), ["0! Claw + 0! Bite", "passed 1 Tail", "passed null Lightning Bolt"], "an extra swing does not go negative");
+  assert.deepEqual(view({ "Lightning Bolt": 2 })[2], "null Lightning Bolt", "a dice count is never spent");
+  const mage = routineTally(attackRoutines([], "ATK 2 spells +3, MV near"), () => 0);
+  assert.deepEqual([mage[0].entries[0].left, mage[0].entries[0].done], [2, false], "a spell has no item and is never counted");
 });

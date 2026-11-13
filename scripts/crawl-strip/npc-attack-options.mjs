@@ -1,4 +1,4 @@
-import { attackRoutines } from "./auto-npc-core.mjs";
+import { attackRoutines, routineTally } from "./auto-npc-core.mjs";
 
 /**
  * The monster's attack options, in the book's words, at the top of the Attacks
@@ -10,22 +10,40 @@ import { attackRoutines } from "./auto-npc-core.mjs";
  * ATK line of the description (see attackRoutines), which is also what a
  * monster playing its own turn follows, so the line shown is the line played.
  *
- * Each option is a button: it makes every attack of that routine at the GM's
- * target, as many times as the sheet says, and posts the card of a special
- * attack that has no roll, which is what clicking those rows one by one does.
+ * Each attack named is a button for ONE swing: it rolls like the row below it
+ * (shift skips the prompt), or posts the card of a special attack that has no
+ * roll. The panel keeps the tally: "2 Claw" reads "1 Claw" after a swing and
+ * is struck out when spent, and once one option of a choice is started the
+ * others are dimmed. Nothing is locked; a spent attack still rolls.
  *
- * ponytail: the grouping cannot be edited, and the system's NPC sheet only. Mounts and warbands
- * (npc-stat-sheet.mjs) do not get the line; add it to their attacks partial
- * if they need it.
+ * ponytail: the tally is this browser tab's memory. It is not shared with a
+ * second GM and a reload forgets it; move it to an actor flag if that matters.
+ * ponytail: the grouping cannot be edited, and the system's NPC sheet only.
+ * Mounts and warbands (npc-stat-sheet.mjs) do not get the panel.
  */
+
+// Actor uuid -> (item id -> swings made this turn). An unlinked token's actor has its own uuid.
+const _used = new Map();
+const usedOf = actor => attack => _used.get(actor.uuid)?.get(attack.id) ?? 0;
+
+const npcSheets = () => Object.values(ui.windows).filter(app => app.actor?.type === "NPC");
+const rootOf = app => app.element?.[0] ?? app.element;
+
 export function registerNpcAttackOptions() {
   Hooks.on("renderActorSheet", (app, html) => inject(app.actor, html?.querySelectorAll ? html : html?.[0]));
+  // A new turn is a clean slate for everyone: whoever is up next has made no attacks yet.
+  Hooks.on("updateCombat", (combat, changes) => {
+    if ((changes.round === undefined && changes.turn === undefined) || !_used.size) return;
+    _used.clear();
+    for (const app of npcSheets()) inject(app.actor, rootOf(app));
+  });
 }
 
 function inject(actor, root) {
   if (actor?.type !== "NPC" || !root) return;
   const content = root.querySelector('[data-item-type="NPC Attack"]')?.closest(".SD-box")?.querySelector(".content");
-  if (!content || content.querySelector(".sde-attack-options")) return;
+  if (!content) return;
+  content.querySelector(".sde-attack-options")?.remove();
   const items = actor.items.filter(i => i.type === "NPC Attack" || i.type === "NPC Special Attack")
     // An NPC Attack always rolls; a special attack rolls only when it has a to-hit
     // bonus, the system's own test (its npc-special-attack partial).
@@ -36,41 +54,52 @@ function inject(actor, root) {
   // One routine reads as a sentence. A choice is a list, one option a row, so
   // nobody has to parse "a or b or c and d".
   const choice = routines.length > 1;
-  const line = document.createElement("div");
-  line.className = "sde-attack-options";
+  const panel = document.createElement("div");
+  panel.className = "sde-attack-options";
   const label = document.createElement("b");
   label.textContent = choice ? game.i18n.localize("SDE.attackOptions.choose") : game.i18n.localize("SDE.attackOptions.label");
-  line.append(label);
+  panel.append(label);
+  if (_used.has(actor.uuid)) {
+    // Out of combat nothing ends the turn, so the GM does.
+    const reset = document.createElement("a");
+    reset.className = "sde-attack-options-reset fas fa-rotate-left";
+    reset.dataset.tooltip = game.i18n.localize("SDE.attackOptions.reset");
+    reset.addEventListener("click", () => { _used.delete(actor.uuid); inject(actor, root); });
+    panel.append(reset);
+  }
   const title = name => name.replace(/\b\p{L}/gu, ch => ch.toUpperCase());
   const and = game.i18n.localize("SDE.attackOptions.and");
-  for (const routine of routines) {
+  for (const routine of routineTally(routines, usedOf(actor))) {
     const row = document.createElement(choice ? "li" : "span");
-    // "1 spell" names nothing on this tab to use, so a row of only that stays plain text.
-    if (routine.some(e => e.attack)) {
-      const dice = document.createElement("i");
-      dice.className = "fas fa-dice-d20";
-      row.append(dice, " ");
-      row.classList.add("sde-attack-option");   // not the system's "rollable": that one restyles every <i> inside it
-      row.dataset.tooltip = game.i18n.localize("SDE.attackOptions.use");
-      row.addEventListener("click", () => void useRoutine(actor, routine, root));
-    }
-    routine.forEach((e, k) => {
+    row.classList.toggle("sde-attack-passed", routine.passed);
+    routine.entries.forEach((e, k) => {
       if (k) { const join = document.createElement("i"); join.textContent = and; row.append(" ", join, " "); }
-      row.append(`${e.count} ${title(e.name)}`);
+      // "1 spell" names nothing on this tab to use, so it stays plain text.
+      const entry = document.createElement(e.attack ? "a" : "span");
+      entry.textContent = `${e.done ? e.count : e.left ?? e.count} ${title(e.name)}`;
+      entry.classList.toggle("sde-attack-done", e.done);
+      if (e.attack) {
+        entry.classList.add("sde-attack-option");
+        entry.dataset.tooltip = game.i18n.localize(e.attack.rolls ? "SDE.attackOptions.roll" : "SDE.attackOptions.show");
+        entry.addEventListener("click", event => void swing(actor, e.attack, root, event.shiftKey));
+      }
+      row.append(entry);
     });
-    line.append(row);
+    panel.append(row);
   }
   // A choice the description never stated: say so, the GM may know better.
-  if (routines.length > 1 && routines.some(r => r[0].assumed)) line.dataset.tooltip = game.i18n.localize("SDE.attackOptions.assumed");
-  content.prepend(line);
+  if (choice && routines.some(r => r[0].assumed)) label.dataset.tooltip = game.i18n.localize("SDE.attackOptions.assumed");
+  content.prepend(panel);
 }
 
-/** Make every attack of a routine, in the line's order. Prompts are skipped: the rows below are there for a careful roll. */
-async function useRoutine(actor, routine, root) {
-  for (const { attack } of routine) {
-    if (!attack) continue;
-    if (attack.rolls) for (let n = 0; n < attack.num; n++) await actor.system.rollAttack(attack.id, { skipPrompt: true });
-    // No roll to make: the sheet's own row posts its card.
-    else root.querySelector(`[data-action="display-feature"][data-item-id="${attack.id}"]`)?.click();
-  }
+/** One swing of one attack, then the tally. A roll the GM cancels is not a swing. */
+async function swing(actor, attack, root, skipPrompt) {
+  if (attack.rolls) {
+    if (await actor.system.rollAttack(attack.id, { skipPrompt }) === false) return;
+  // No roll to make: the sheet's own row posts its card.
+  } else root.querySelector(`[data-action="display-feature"][data-item-id="${attack.id}"]`)?.click();
+  if (!_used.has(actor.uuid)) _used.set(actor.uuid, new Map());
+  _used.get(actor.uuid).set(attack.id, usedOf(actor)(attack) + 1);
+  // The same actor can be open in more than one window; none of them re-render for this.
+  for (const app of npcSheets()) if (app.actor?.uuid === actor.uuid) inject(actor, rootOf(app));
 }

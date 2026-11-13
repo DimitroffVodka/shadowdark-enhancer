@@ -73,6 +73,26 @@ export function attackRoutines(attacks, notes) {
 }
 
 /**
+ * The sheet's tally: what is left of each routine this turn, given how many
+ * swings of each attack have been made. A count that is dice ("1d4 lightning
+ * bolt") has no number to count down, so it is never spent. Once any routine
+ * of a choice is started, the others are `passed`.
+ * @param {object[][]} routines  From attackRoutines.
+ * @param {(attack: object) => number} usedOf  Swings made with an attack so far.
+ * @returns {{passed: boolean, entries: object[]}[]}  Each entry adds `left` (null for a dice count) and `done`.
+ */
+export function routineTally(routines, usedOf) {
+  const started = routines.map(r => r.some(e => e.attack && usedOf(e.attack) > 0));
+  return routines.map((routine, n) => ({
+    passed: started.includes(true) && !started[n],
+    entries: routine.map(e => {
+      const total = /^\d+$/.test(e.count) ? Number(e.count) : null, used = e.attack ? usedOf(e.attack) : 0;
+      return { ...e, left: total === null ? null : Math.max(0, total - used), done: total !== null && used >= total };
+    }),
+  }));
+}
+
+/**
  * What to swing from `feet` away: the routine that lands the most attacks from
  * there, the earlier one on a tie. `full` says every attack of it reaches, so
  * there is nothing to gain by closing in. Null when nothing reaches. An attack
