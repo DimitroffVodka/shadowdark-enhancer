@@ -8,6 +8,13 @@
 
 - **Hostile monsters can play their own turns.** A new setting under Monsters, off by default: on its turn a hostile NPC walks round walls to the nearest enemy and makes the attacks its stat line allows: all of "2 claw and 1 bite", one side of "1 club or 1 shortbow". You choose whether it also ends its turn, which is the one to pick for solo play. Special attacks, features, spells and morale stay yours. See [Settings Reference](docs/wiki/Settings-Reference.md#monsters).
 
+## [0.23.2] — 2026-11-14
+
+### Fixed
+
+- **The landing table's props can be clicked on a hosted game.** Where module files are served from another address than the game itself (The Forge, for one), the browser would not let the table read the hidden picture it used to tell which prop is under the pointer, so nothing lit and only the Party plaque worked. That data now ships inside the module's script.
+- **The camp picture has its own Hide button.** Show camp picture covers the map for everyone and stays up through a reload or a restart, and its only off switch was in the Party sheet's Travel tab. The GM now gets a Hide camp picture button on the picture itself.
+
 ## [0.23.1] — 2026-11-11
 
 ### Fixed
