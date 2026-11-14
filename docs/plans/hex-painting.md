@@ -1,6 +1,6 @@
 # Hex art: a clean rebuild in the Enhancer
 
-Status: in progress on `experimental/hex-painting`. Steps 1 to 6 are built.
+Status: in progress on `experimental/hex-painting`. Steps 1 to 7 are built.
 
 This replaces the first version of this file, which moved Extras' painter
 across and adapted it. Step 2 of that plan showed it doesn't work as a move.
@@ -188,7 +188,8 @@ The bake is optional, for two jobs:
    draws it.
 2. Export the whole map as one image that works without the Enhancer.
 
-It replaces the call to Extras' `bakeMap` in `bake-map.mjs`.
+It replaces the call to Extras' `bakeMap` in `bake-map.mjs`. (Built in step 7:
+see "Step 7 notes".)
 
 ### Old maps
 
@@ -220,15 +221,24 @@ map from image", tagged, then drawn. `hex-handoff.mjs` is gone, with
 The 561 files copied into `assets/hexes/` (commit 4592479a) are a starting
 point, not the final set.
 
-- **Keep:** Patrick's own renders, whose seed and batch numbers are still in
-  the original names (`Archive/RENAME-MAP-*.json` in Extras), such as the
-  `lora` canyons and the `gen` salt flats.
-- **Keep, credited:** `Water/` from 2-Minute Tabletop (CC BY-NC 4.0) and its
-  colour adaptations in `Water-*`. Already in CREDITS.md.
-- **Unconfirmed:** several terrain folders use 2-Minute Tabletop's
-  `Hex - <Terrain> (<variant>)` naming (Badlands, Desert, snow, swamp,
-  Vegetation, Mountains), and the 383 numbered Specials are unchecked.
-  Anything not confirmed is replaced with new AI sets rather than traced.
+- **Traced 2026-11-13** by matching every picture against the original
+  files (2-Minute Tabletop packs in `~/Downloads/two-minute/`, the ComfyUI
+  render batches in `~/hex-tools/comfy/batches/`, the Photon composites, the
+  rename maps in Extras' `assets/Hexes/Archive/`). CREDITS.md says what each
+  folder is. In short: the plain terrain folders and every overlay piece are
+  2-Minute Tabletop unchanged; the water variants, Jungle and some Specials
+  are adaptations of it; Canyons, Lava Fields, Salt Flats and the numbered
+  Specials are Patrick's AI renders (FLUX.2 klein with a LoRA trained on
+  2-Minute Tabletop tiles; 13 Specials from Google and OpenAI image tools).
+- **Dropped:** 54 pictures from Extras' upstream (gmdima, February 2026) with
+  no traceable source that nothing drew: most of `Autumn/`, two `Mountains/`,
+  one `swamp/` and the dark point-of-interest `Specials/`. They stay in
+  Extras.
+- **Kept, source unconfirmed:** the three Ice Floats pieces (the icy shore
+  overlay) and six pictures Western Reaches keyed hexes wear (643, 1038, 1164,
+  1965, 2849, 3124). Replace them with renders, or confirm them with gmdima.
+- Not checked: whether 2-Minute Tabletop's licence allows training the LoRA
+  on their tiles.
 - **New sets:** made offline with the same pipeline, at 932×810, named
   `Hex - <Terrain> <n>.webp` in the terrain's folder. Each set is checked on
   a real map at play zoom before it ships, because a tile that looks fine
@@ -263,7 +273,7 @@ big release.
   dropped the Custom calendar's init call.
 - When it is ready: one PR from the branch into `master`, then a minor
   release.
-- The branch does not merge until the art provenance above is settled.
+- The art provenance is settled (see "The art"), so it no longer holds the merge.
 
 ## Order
 
@@ -284,9 +294,10 @@ big release.
    drawn map" and "New look" in the Tagger (see "Step 6 notes"); the
    hand-off goes, and with it the contract check and its error message.
 7. **Bake.** Port `hex-bake-core`, write Enhancer flags, export one image.
-   `bake-map.mjs` stops calling Extras.
-8. **Art pass.** Trim `assets/hexes/` to the confirmed set, add new AI sets,
-   and update CREDITS.md and FILE-INVENTORY.
+   `bake-map.mjs` stops calling Extras (see "Step 7 notes").
+8. **Art pass.** Provenance is settled and credited (see "The art"). What
+   is left: check each set on a real map at play zoom, add new AI sets where a
+   terrain looks thin or repeats badly, and keep the zip under 90 MiB.
 
 ## Step 2 measurements
 
@@ -341,8 +352,8 @@ Accepted: step 3 can build on this.
 - Rivers and roads come from the tag store's `river` and `path` features,
   beaches from terrain plus `coast` marks. `hex-art-overlays.mjs` works in
   printed hex numbers, so none of it needs the canvas grid.
-- The pieces are in `assets/hex-overlays/` (2.9 MB). Their provenance is in
-  the same state as the unconfirmed terrain folders.
+- The pieces are in `assets/hex-overlays/` (2.9 MB): 2-Minute Tabletop, CC
+  BY-NC 4.0 (settled in "The art").
 - On the Western Reaches with a made-up river, road and derived coasts, the
   slowest chunk render went from 11 ms to 19 ms (more sprites per chunk).
 
@@ -426,12 +437,30 @@ Accepted: step 3 can build on this.
 - Kept until step 7: Hex Data's Extras tile tools and bake on a map Extras
   still draws, since the bake runs through them.
 
+## Step 7 notes
+
+- Bake (Hex Data, on a drawn map): `hex-bake.mjs` draws the hexes' ground,
+  rivers, roads and shores into a KTX2 pyramid exactly as Extras' bake did
+  (same pieces, Foundry's libktx in Web Workers, same encoder settings), so
+  `baked-map.mjs` draws it unchanged. The flags are the Enhancer's own
+  (`bakedPyramid`, `bakedKeyed`); `baked-map-core.mjs` reads them first and
+  Extras' second, so old Extras bakes still draw. Keyed pictures stay sprites
+  the fog hides. The baked scene shares the print's tags (`hexArtSource`).
+- Export image: the whole map, keyed pictures included, as one WebP of at
+  most 8192 px a side, saved by the browser.
+- Hex Data's Extras tile tools and Extras bake are gone; a map Extras paints
+  is drawn with the Enhancer first, then baked. `hex-tile-chooser.mjs` keeps
+  only the picker's list.
+- Found while checking the bake: the drawn map has shown red and blue swapped
+  since step 2 (the sea brown, rivers rust). `loadTile` drew each shrunk
+  picture onto a 2D canvas, and Firefox uploads an accelerated canvas with
+  the channels swapped. It now uploads the bitmap itself.
+- Checked live on a 20 x 14 test map: the bake (14 pieces, 3.7 s) matches the
+  drawn map at the same spot, the keyed picture is its own sprite, and the
+  export is 2700 x 2500 in the files' true colours.
+
 ## Open decisions
 
-- **Specials:** whether the 383 numbered Western Reaches tiles are Patrick's
-  renders or need replacing.
-- **Overlay pieces:** where the river, road and beach pieces in
-  `assets/hex-overlays/` came from.
 - **Sharper than zoom 1:** tiles wider than 389 px would make close zooms
   sharper. Each doubling costs about four times the tile and chunk memory.
 
