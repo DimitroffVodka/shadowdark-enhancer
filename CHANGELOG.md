@@ -13,10 +13,32 @@
 - **Bake and Export in Hex Data.** Bake puts a drawn map into a new scene that plays without being drawn live. Export saves the whole map as one picture.
 - **A map Shadowdark Extras painted can be drawn by the Enhancer** from Hex Data, and switched back.
 - **More hex art**: islands, mushroom forests, ice and onyx spike hills, rocky bases and sea spires from Spectralicy's 2MT New Hex Tiles. Credits for every tile are in CREDITS.md.
+- **Free movement combat.** A new setting under Movement turns off feet in combat for tables that judge range by eye. The ruler measures in Foundry's own colours, moves are never charged or refused, and the crawl strip shows no feet left. Initiative and turn order are unchanged, and Lock movement out of turn still applies when it is on. With Free movement crawl also on, movement is untracked everywhere.
 
 ### Removed
 
 - **Send to Extras.** The Importer Hub and the Hex Tagger no longer hand a map to Shadowdark Extras to paint; the Enhancer draws it. Maps Extras already painted keep working. The API's `hexMaps.handoff`, `hexMaps.importDetails` and `hexMaps.buildDataset` are gone, so the API version is now 2.0.0.
+
+### Fixed
+
+- **No more hitch when you drop a token during a crawl or combat.** The crawl strip rebuilt itself three times as the token started to move: once for the move, which it does not show, and twice for the new feet left. It now rebuilds once.
+- **A fight left on another map no longer keeps the crawl strip in combat.** The strip went into combat when a combat existed on any scene, but Foundry's tracker shows only the combat of the scene you are on. Moving the table to another map without ending the fight left the strip stuck in combat with an empty tracker. Now only a combat on the active scene counts, or one tied to no scene, which the tracker shows on every map. The strip goes back to the crawl or travel when the table moves away from the fight, and back into combat when it returns, enrolling the crawl's characters as it does for a fight started on the active scene. Ending a fight that began during travel, on a scene that is not a hex map, now leaves a crawl instead of travel.
+
+## [0.24.0] — 2026-11-20
+
+### Added
+
+- **Safe rest for a night at an inn or in town.** The Travel panel's GM row has a Safe rest button next to Start a new day. It ends the travel day and gives the party a full rest, as camp does (HP, stat damage, spells, talents and wands; Grinder Mode's rolls when it is on), without rations or a watch. The clock moves to the next morning with the party's lights out, and the new day starts with a full day of hexes. No encounter check rolls from the rest until the party moves on: checks that fall due while it stays in town are passed. Before this, Start a new day restarted the day at the current hour without moving the clock, and skipping time on its own never reset the hexes.
+
+### Fixed
+
+- **Dragging and moving tokens no longer drops the frame rate during a crawl or combat.** The movement ruler that shows feet left re-checked the crawl, every party's marching order and every token on the scene for each grid square it coloured, on every frame of a drag or move, which made it 9 to 15 times slower than Foundry's own ruler. It now checks once per redraw and costs about the same as Foundry's.
+
+## [0.23.3] — 2026-11-18
+
+### Fixed
+
+- **Luck counts follow the sheet's checkbox when Pulp Mode is off.** The crawl strip's clover, the Party sheet and the PDF export showed a hidden luck number that the system's Initialize Luck macro rolls (1d4), so characters showed 4, 1 or 3 clovers that unchecking Luck on the sheet could not clear. Outside Pulp Mode each now shows 1 when Luck is checked and 0 when it is not; Pulp Mode still shows the number.
 
 ## [0.23.2] — 2026-11-14
 

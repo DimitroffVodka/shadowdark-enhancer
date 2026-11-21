@@ -20,9 +20,10 @@ import { relayToGM, authorizeActorFor, refuseQuery, registerQuery } from "../sha
 import { computeLightState, isLightItem } from "./crawl-lights-core.mjs";
 import { canAdvanceTurn, canAdvanceOocTurn, nextTurnWouldRollRound } from "./crawl-turn-core.mjs";
 import { oocOrderComplete, stripShown, stripOptions } from "./crawl-state-core.mjs";
-import { crawlFree } from "./crawl-free.mjs";
+import { crawlFree, freeMovement } from "./crawl-free.mjs";
 import { marchOf, stripParty } from "../party/party-movement.mjs";
 import { Party, isParty } from "../party/party.mjs";
+import { luckCount } from "../party/party-sheet-core.mjs";
 import { marchGridHTML, marchButtonHTML, bindMarchControls } from "./march-controls.mjs";
 import { combatantEntry, isHiddenFromStrip, isTurnless, commanderCombatant } from "./turn-skip-core.mjs";
 import { showOocReset } from "./crawl-tracker-core.mjs";
@@ -216,6 +217,19 @@ export const OocControls = {
   },
 };
 
+// What a token move writes, core's movement bookkeeping included. Kept here, beside the cards it
+// describes: nothing the strip draws reads these, so a card that ever shows one (elevation, the
+// level) must drop it from this set, or that card stops refreshing when the token moves.
+const MOVE_FIELDS = new Set(["_id", "x", "y", "elevation", "level", "rotation", "_movementHistory", "_regions"]);
+
+/**
+ * Does this token update only move the token? The strip skips those: rebuilding it on every drop
+ * hitched the first frames of the move animation, and the feet-left flag write redraws it anyway.
+ * @param {object} changes  the updateToken diff
+ * @returns {boolean}
+ */
+export const tokenMoveOnly = (changes) => Object.keys(changes ?? {}).every((k) => MOVE_FIELDS.has(k));
+
 export const CrawlStrip = {
 
   _el:             null,
@@ -260,7 +274,7 @@ export const CrawlStrip = {
     on("updateActor",   queueIfShown);
     // The Marching order switch and the leader live on the party, which has no card of its own.
     on("updateActor",   actor => { if (isParty(actor)) queue(); });
-    on("updateToken",   td => { if (shown("token-id", td?.id) || shown("actor-id", td?.actorId)) queue(); });
+    on("updateToken",   (td, changes) => { if (!tokenMoveOnly(changes) && (shown("token-id", td?.id) || shown("actor-id", td?.actorId))) queue(); });
     on("createToken",   queue);
     on("deleteToken",   queue);
     on("canvasReady",   queue);
@@ -684,6 +698,8 @@ export const CrawlStrip = {
     // round counter (crawlFree; combat is exempt). A marching party is one too:
     // one person moves everyone, so the strip says who leads instead.
     const freeCrawl = crawlFree(state.mode);
+    // No feet pill when movement is untracked: a free crawl, or combat with "Free movement combat" on.
+    const noFeet = freeMovement(state.mode);
     const march = !inCombat ? marchOf() : null;
     // The grid is the marker, and the switch beside the PARTY plate turns marching on and off without the Party sheet.
     const marchParty = inCombat ? null : (march?.party ?? stripParty(state.members));
@@ -818,9 +834,9 @@ export const CrawlStrip = {
           pills = `
         <div class="sde-strip-pills">
           <div class="sde-strip-pill ${luckClass}" data-actor-id="${m.actorId ?? ""}" ${luckClickable} title="${luckTitle}">${ICONS.shamrock}${data.luck}</div>
-          ${freeCrawl ? "" : `<div class="sde-strip-pill ${moveClass}">${ICONS.walking}${data.moveRemaining}/${data.activeSpeed}${slim ? "" : "ft"}</div>`}
+          ${noFeet ? "" : `<div class="sde-strip-pill ${moveClass}">${ICONS.walking}${data.moveRemaining}/${data.activeSpeed}${slim ? "" : "ft"}</div>`}
         </div>`;
-        } else if (m.type === "npc" && inCombat && !concealStats) {
+        } else if (m.type === "npc" && inCombat && !concealStats && !noFeet) {
           pills = `
         <div class="sde-strip-pills">
           <div class="sde-strip-pill ${moveClass}">${ICONS.walking}${data.moveRemaining}/${data.activeSpeed}${slim ? "" : "ft"}</div>
@@ -1105,23 +1121,7 @@ export const CrawlStrip = {
     const hp = s.attributes?.hp ?? { value: 0, max: 0 };
     const ac = s.attributes?.ac?.value ?? null;   // Shadowdark stores derived AC at system.attributes.ac.value
 
-    // Luck count for the shamrock pill.
-    //   - Pulp Mode (`shadowdark.usePulpMode` setting): luck is numeric; show
-    //     `remaining` directly (which can be 0). `available` is leftover from
-    //     non-pulp use and must be ignored.
-    //   - Classic mode: a fresh PC has `{available: true, remaining: 0}` (one
-    //     base token). After spending, `available` flips to false. Show
-    //     `remaining` if > 0, else 1 if `available`, else 0.
-    const luckObj = s.luck ?? {};
-    const pulp = game.settings.get("shadowdark", "usePulpMode") === true;
-    let luck = 0;
-    if (pulp) {
-      luck = typeof luckObj.remaining === "number" ? luckObj.remaining : 0;
-    } else if (typeof luckObj.remaining === "number" && luckObj.remaining > 0) {
-      luck = luckObj.remaining;
-    } else if (luckObj.available === true) {
-      luck = 1;
-    }
+    const luck = this._luckCount(actor);
 
     // Movement — module setting drives the budget. No per-actor speed in Shadowdark.
     // Reads the per-token moveRemaining flag directly (Vagabond pattern).
@@ -1747,16 +1747,8 @@ export const CrawlStrip = {
     return { ok: true };
   },
 
-  /**
-   * Count displayable luck tokens for a player actor.
-   * Mirrors the logic in _extractData so the count matches what's on the pill.
-   */
+  /** Luck tokens a player actor holds, as the system counts them (see luckCount). */
   _luckCount(actor) {
-    const luck = actor.system?.luck ?? {};
-    const pulp = game.settings.get("shadowdark", "usePulpMode") === true;
-    if (pulp) return typeof luck.remaining === "number" ? luck.remaining : 0;
-    if (typeof luck.remaining === "number" && luck.remaining > 0) return luck.remaining;
-    if (luck.available === true) return 1;
-    return 0;
+    return luckCount(actor.system?.luck, game.settings.get("shadowdark", "usePulpMode") === true);
   },
 };

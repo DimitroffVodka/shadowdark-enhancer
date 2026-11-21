@@ -34,7 +34,7 @@
 import { MODULE_ID }  from "../shared/module-id.mjs";
 import { CrawlState, isActiveGM } from "./crawl-state.mjs";
 import { hasOocRoll } from "./crawl-state-core.mjs";
-import { crawlFree } from "./crawl-free.mjs";
+import { crawlFree, freeMovement } from "./crawl-free.mjs";
 import { CrawlStrip } from "./crawl-strip.mjs";
 import { ICONS }      from "../shared/icons.mjs";
 import { segmentFeet } from "./movement-calc.mjs";
@@ -62,6 +62,8 @@ function updateFeet(doc, changes) {
 
 /** The "Free movement crawl" setting applies now: no budget, ruler colours or lock out of combat. */
 const freeCrawl = () => crawlFree(CrawlState.mode);
+/** No feet are tracked now: a free movement crawl, or combat with "Free movement combat" on. The lock is separate. */
+const freeMove = () => freeMovement(CrawlState.mode);
 
 // ── Shared speed helpers ────────────────────────────────────────────────────
 
@@ -143,7 +145,7 @@ class SDETokenRuler extends foundry.canvas.placeables.tokens.TokenRuler {
   }
 
   get _isTracked() {
-    if (!CrawlState.isActive || freeCrawl()) return false;
+    if (!CrawlState.isActive || freeMove()) return false;
     const doc = this.token?.document;
     if (!doc) return false;
     return CrawlState.members.includes(doc.actorId);
@@ -166,7 +168,7 @@ class SDETokenRuler extends foundry.canvas.placeables.tokens.TokenRuler {
   }
 
   _colorForFt(ft) {
-    const r = this._moveRemaining;
+    const r = this._remaining;
     return ft <= r ? 0x00cc00 : 0xcc2200;  // green: within budget, red: over
   }
 
@@ -182,8 +184,24 @@ class SDETokenRuler extends foundry.canvas.placeables.tokens.TokenRuler {
 
   // ── refresh ────────────────────────────────────────────────────────────
 
-  /** No custom bookkeeping needed — style methods walk the linked list. */
+  /**
+   * Core calls the style hooks below once per segment, waypoint, label and grid square on EVERY refresh (each drag
+   * step and each animation frame), and freeCrawl() walks every party roster and scene token. Reading the tracking
+   * state there made this ruler 9-15x slower than core's and dropped FPS while dragging; read it once per refresh,
+   * on the first style call, so a refresh with no path to style (history cleared) reads nothing.
+   */
+  _snapshot = null;
+  _snap() {
+    if (!this._snapshot) {
+      const tracked = this._isTracked;
+      this._snapshot = { tracked, remaining: tracked ? this._moveRemaining : Infinity };
+    }
+    return this._snapshot;
+  }
+  get _tracked()   { return this._snap().tracked; }
+  get _remaining() { return this._snap().remaining; }
   refresh(args) {
+    this._snapshot = null;
     super.refresh(args);
   }
 
@@ -191,22 +209,22 @@ class SDETokenRuler extends foundry.canvas.placeables.tokens.TokenRuler {
 
   _getSegmentStyle(waypoint) {
     const base = super._getSegmentStyle(waypoint);
-    if (!this._isTracked) return base;
+    if (!this._tracked) return base;
     base.color = this._colorForFt(this._cumulativeAt(waypoint));
     return base;
   }
 
   _getWaypointStyle(waypoint) {
     const base = super._getWaypointStyle(waypoint);
-    if (!this._isTracked) return base;
+    if (!this._tracked) return base;
     base.color = this._colorForFt(this._cumulativeAt(waypoint));
     return base;
   }
 
   _getGridHighlightStyle(waypoint, offset) {
     const base = super._getGridHighlightStyle(waypoint, offset);
-    if (!this._isTracked) return base;
-    if (this._cumulativeAt(waypoint) > this._moveRemaining) {
+    if (!this._tracked) return base;
+    if (this._cumulativeAt(waypoint) > this._remaining) {
       base.color = 0xcc2200;
       base.alpha = Math.min(1, (base.alpha ?? 0.25) * 1.5);
     }
@@ -215,8 +233,8 @@ class SDETokenRuler extends foundry.canvas.placeables.tokens.TokenRuler {
 
   _getWaypointLabelContext(waypoint, state) {
     const base = super._getWaypointLabelContext(waypoint, state);
-    if (!this._isTracked || !base) return base;
-    const after = this._moveRemaining - this._cumulativeAt(waypoint);
+    if (!this._tracked || !base) return base;
+    const after = this._remaining - this._cumulativeAt(waypoint);
     const tag   = game.i18n.format(after < 0 ? "SDE.crawlStrip.movement.over" : "SDE.crawlStrip.movement.left", { n: after });
     base.label  = base.label ? `${base.label} (${tag})` : tag;
     return base;
@@ -271,7 +289,7 @@ export const MovementTracker = {
           const inCombat = CrawlState.mode === "combat";
           // In combat we also track tokens that aren't crawl members
           // (combatants get added to the combat tracker, not the crawl roster).
-          const tracked  = (isMember && !freeCrawl()) || inCombat;
+          const tracked  = (isMember || inCombat) && !freeMove();
           if (actor && tracked) {
             const distanceFt = this._pendingDeduct[doc.id] ?? 0;
             delete this._pendingDeduct[doc.id];
@@ -285,8 +303,9 @@ export const MovementTracker = {
               // A refund (an undone move, negative) never gives back more than a full turn.
               const spent = Math.round((moveRemaining - distanceFt) / 5) * 5;
               const newRemaining = distanceFt < 0 ? Math.min(spent, full) : spent;
+              // No queueRender here: the strip's own updateToken hook redraws the card for this flag write,
+              // and a second render a microtask later doubled the strip rebuild as the token starts to move.
               replaceModuleFlag(doc, "moveRemaining", newRemaining, {}, UNRECORDED)
-                .then(() => CrawlStrip.queueRender())
                 .catch(err => console.warn(`${MODULE_ID} | movement deduction failed`, err));
             }
           }
@@ -507,7 +526,7 @@ export const MovementTracker = {
     const enforce = inCombat
       ? game.settings.get(MODULE_ID, "combatEnforceBudget")
       : game.settings.get(MODULE_ID, "oocEnforceBudget");
-    if (!enforce || freeCrawl()) return;
+    if (!enforce || freeMove()) return;
 
     const stored = doc.getFlag(MODULE_ID, "moveRemaining");
     const moveRemaining = (typeof stored === "number") ? stored : _getBaseSpeed(actor, doc);
