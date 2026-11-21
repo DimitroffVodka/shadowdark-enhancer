@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.25.0] — 2026-11-21
+
 ### Added
 
 - **A monster's sheet says what it can do each turn.** The Attacks box on an NPC sheet now opens with the book's own line, such as "Each turn: 2 Claw and 1 Bite", or "Each turn, one of:" followed by each option on its own row, so you can see which attacks go together and which are a choice. Each attack named there is a button for one swing, and the panel keeps count: "2 Claw" reads "1 Claw" after a swing and is struck out when spent, until the next turn. It counts only while the monster is in a running combat; outside one the buttons just roll. The system lists each attack separately and keeps the "and" / "or" only in the description.
@@ -14,6 +16,11 @@
 - **A map Shadowdark Extras painted can be drawn by the Enhancer** from Hex Data, and switched back.
 - **More hex art**: islands, mushroom forests, ice and onyx spike hills, rocky bases and sea spires from Spectralicy's 2MT New Hex Tiles. Credits for every tile are in CREDITS.md.
 - **Free movement combat.** A new setting under Movement turns off feet in combat for tables that judge range by eye. The ruler measures in Foundry's own colours, moves are never charged or refused, and the crawl strip shows no feet left. Initiative and turn order are unchanged, and Lock movement out of turn still applies when it is on. With Free movement crawl also on, movement is untracked everywhere.
+- **Big fights stay readable.** When more combatants are on the strip than fit at a readable size, it shows the cards around the one acting, fades the cut ends with how many are past them, and scrolls with the mouse wheel.
+- **The crawl strip can stand down the left or right side**, show token art or portraits, and be made bigger or smaller. Each player picks for their own screen in the Crawl Strip settings; the GM can set position and art for everyone.
+- **Up next.** In combat, a player gets a banner when their character is up next, and the next token on the map wears an UP NEXT tag. Each user can also have their view pan to each turn.
+- **Combat splash screen.** When a combat starts, every screen shows both sides in turn order for a few seconds. On by default; the GM can turn it off.
+- **Three more GM options for combat**, all off by default: roll monster initiative automatically, focus mode for players (no scene navigation, player list or combat tab while a combat runs), and hide monsters until a player's token can see them.
 
 ### Removed
 
