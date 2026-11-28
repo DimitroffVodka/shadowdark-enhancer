@@ -171,7 +171,7 @@ const STYLESHEET_REV = "2ba8e736cf24";
 // stale); module.json carries the same hash and is fetched fresh at runtime. A
 // mismatch is a stale cache by construction — it cannot be anything else. Both
 // stamps are written by `npm run inventory` and gated by `inventory:check`.
-const BUILD_REV = "26a7369dd843";
+const BUILD_REV = "5f43ef6791a7";
 
 /**
  * Tell the user when their browser is running an old build of this module, and
@@ -582,6 +582,7 @@ Hooks.once("init", () => {
     // 1.36.0 — additive: overland.travelBlocked, why the party cannot enter a destination today.
     // 2.0.0 — breaking: hexMaps.handoff, importDetails and buildDataset removed (no Extras hand-off); additive:
     //          hexMaps.drawArt, buildDrawn and newLook (the Enhancer draws hex maps itself).
+    // 1.37.0 — additive: rumors.tell and rumors.pick, and give's announce (#598).
     apiVersion: "2.0.0",
     // The one travel state per world (scripts/overland/overland.mjs): a copy
     // with hexes left, climate, storm, harshness and night derived; whether
@@ -1105,8 +1106,11 @@ Hooks.once("init", () => {
     },
     // 1.24.0 — additive: rumors (#190). Give rumors (GM) and read the Rumors
     // Heard ledger (anyone; Shadowdark Extras' party sheet calls heard() bare).
+    // 1.37.0 — additive: tell() and pick(), a rumor the GM wrote or rows the GM chose (#598).
     rumors: {
       give: (opts) => Rumors.give(opts),
+      tell: (opts) => Rumors.tell(opts),
+      pick: (opts) => Rumors.pick(opts),
       heard: (opts) => Rumors.heard(opts),
     },
     // 1.7.0 — additive: the Quest Log. One world journal per quest; reads are
