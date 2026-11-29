@@ -51,3 +51,21 @@ test("future roster versions and malformed saved values are unknown, not empty",
   assert.throws(() => normalizeParty({ version: 2, members: [] }));
   assert.throws(() => normalizeParty({ version: 1, members: "broken" }));
 });
+test("boarding a boat adds every character once and keeps who was already aboard", async () => {
+  const { boardBoat } = await import("../scripts/party/party-core.mjs");
+  assert.deepEqual(boardBoat({ occupants: ["Actor.crew", "Actor.a"] }, ["Actor.a", "Actor.b"]).occupants, ["Actor.crew", "Actor.a", "Actor.b"]);
+  assert.deepEqual(boardBoat({}, ["Actor.a"]).occupants, ["Actor.a"]);
+});
+test("disembarking takes only the party off the boat and out of its crew roles", async () => {
+  const { disembarkBoat } = await import("../scripts/party/party-core.mjs");
+  const next = disembarkBoat({ occupants: ["Actor.crew", "Actor.a", "Actor.b"], roles: [{ uuid: "Actor.a", role: "captain" }, { uuid: "Actor.crew", role: "gunner" }] }, ["Actor.a", "Actor.b"]);
+  assert.deepEqual(next.occupants, ["Actor.crew"]);
+  assert.deepEqual(next.roles, [{ uuid: "Actor.crew", role: "gunner" }]);
+});
+test("a boarded party reads as sailing aboard that boat", async () => {
+  const { boardBoat } = await import("../scripts/party/party-core.mjs");
+  const { partyMethod } = await import("../scripts/overland/overland-state-core.mjs");
+  const members = ["Actor.a", "Actor.b"];
+  const boats = [{ uuid: "Actor.boat", name: "Gull", aboard: boardBoat({ occupants: ["Actor.a"] }, members).occupants }];
+  assert.deepEqual([partyMethod({ members, boats }).method, partyMethod({ members, boats }).boatUuid], ["sailing", "Actor.boat"]);
+});

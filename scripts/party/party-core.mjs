@@ -30,3 +30,10 @@ export function scopedQuests(quests, partyUuid, members) {
     seen.add(q.uuid); return true;
   });
 }
+/** A Boat's system after `uuids` board it: each listed once, the passengers already aboard kept. */
+export const boardBoat = (system = {}, uuids = []) => ({ occupants: [...new Set([...(system.occupants ?? []), ...uuids])] });
+/** A Boat's system after `uuids` go ashore: off the passenger list and out of any crew role they held. */
+export const disembarkBoat = (system = {}, uuids = []) => ({
+  occupants: (system.occupants ?? []).filter((u) => !uuids.includes(u)),
+  roles: (system.roles ?? []).filter((r) => !uuids.includes(r.uuid)),
+});
