@@ -5,7 +5,7 @@ import {
   pickTravelToken, forageRefusal, OVERLAND_VERSION, cheapestRoute,
   setWeather, weatherHolds, weatherAdvantage, weatherFormula, weatherFromRoll, harshToday, hexCost,
   dayBudget, pointSeconds, openDay, spendMove, priceMove, moveVerdict,
-  dayChecks, dueChecks, markCheck, passChecks, setPending, setEncounter, partyMethod, setPace,
+  dayChecks, dueChecks, markCheck, passChecks, setPending, setEncounter, partyMethod, setPace, switchMethod,
   forageDC, closeDay, planRations, BOOK_CHECKS, MIN_CHECK_GAP, checkSettings, encounterChance, checkHalf, makeCampState, campEndAt, campLightsOut, interruptRest, walkMs, walkSlices, lapseMs,
 } from "../scripts/overland/overland-state-core.mjs";
 import { rulesApi } from "../scripts/rules-data/rules-data-core.mjs";
@@ -179,6 +179,29 @@ test("a hex's cost today: storms make normal terrain difficult, and a harsh stor
   assert.equal(hexCost(rules.terrainCost, { num: 5, terrain: "tundra" }), null, "terrain the rules data doesn't know");
 });
 
+test("sailing: water at its With boat cost, land with none closed, roads too (#602, GMWR p.41)", () => {
+  // GMWR p.41: arctic sea "Impassable without boat / 1 with boat"; swamp has a boat cost of its own.
+  const rules = rulesApi(() => ({
+    terrain: { arctic_sea: { type: "impassable", boat: 1 }, swamp: { type: "difficult", boat: 2 }, grassland: { type: "normal" } },
+    terrainTypes: { normal: 1, difficult: 2 },
+  }));
+  const sea = { num: 1, terrain: "arctic_sea", features: [] }, grass = { num: 2, terrain: "grassland", features: ["path"] };
+  assert.equal(hexCost(rules.terrainCost, sea), Infinity, "on foot: impassable");
+  assert.equal(hexCost(rules.terrainCost, sea, { boat: true }), 1, "aboard: 1");
+  assert.equal(hexCost(rules.terrainCost, { ...sea, terrain: "swamp" }, { boat: true }), 2);
+  assert.equal(hexCost(rules.terrainCost, grass, { boat: true }), Infinity, "a ship can't sail onto land");
+  assert.equal(hexCost(rules.terrainCost, grass, { boat: true, from: grass }), Infinity, "not even along a road");
+  assert.equal(hexCost(rules.terrainCost, grass, { boat: true, atMost: 2 }), Infinity, "a location's cap is for walkers");
+  assert.equal(hexCost(rules.terrainCost, grass), 1, "ashore the road is a road");
+});
+
+test("a ship's token never travels on its own: the party boards it (#602)", () => {
+  assert.deepEqual(pickTravelToken({ partyTokens: [], controlled: ["s"], ships: ["s"] }), { uuid: null, reason: "ship" });
+  assert.deepEqual(pickTravelToken({ partyTokens: ["p", "q"], controlled: ["s"], ships: ["s"] }), { uuid: null, reason: "ship" });
+  assert.deepEqual(pickTravelToken({ partyTokens: ["p"], controlled: ["s"], ships: ["s"] }), { uuid: "p", reason: "party" }, "the party token still wins");
+  assert.deepEqual(pickTravelToken({ partyTokens: [], controlled: ["n"], ships: ["s"] }), { uuid: "n", reason: "selected" }, "a selected NPC is unchanged");
+});
+
 // ── The day's budget and the clock (#231) ────────────────────────────────────
 
 test("the day's budget: the base, or half again rounded down when pushed; 8 hours over the base per point", () => {
@@ -303,7 +326,7 @@ test("a stopped advance waits, and nothing but Continue moves the token on", () 
     "an unrolled check has no chance yet; a rolled one keeps its own, at most 6");
 });
 
-test("the method is read from the party: mounted only when every member rides, sailing when all are aboard one boat (#257)", () => {
+test("the method is read from the party: mounted only when every member rides, sailing whenever the party is aboard a ship (#257, #602)", () => {
   const members = ["Actor.a", "Actor.b"];
   const horse = { name: "Bessie", riders: ["Actor.a"] }, pony = { name: "Nib", riders: ["Actor.b", "Actor.stranger"] };
   assert.deepEqual(partyMethod({ members }), { method: "walking", boatUuid: null, mounts: 0, ride: {} });
@@ -311,10 +334,26 @@ test("the method is read from the party: mounted only when every member rides, s
     "one on foot keeps the party walking; the horse still eats");
   assert.equal(partyMethod({ members, mounts: [horse, pony] }).method, "mounted");
   assert.equal(partyMethod({ members, mounts: [{ name: "Mule", riders: [] }] }).mounts, 0, "a mount carrying no member isn't the party's");
-  const boat = { uuid: "Actor.ship", name: "Gull", aboard: ["Actor.a", "Actor.b", "Actor.crew"] };
-  assert.deepEqual(partyMethod({ members, mounts: [horse, pony], boats: [boat] }).boatUuid, "Actor.ship");
-  assert.equal(partyMethod({ members, boats: [{ ...boat, aboard: ["Actor.a"] }] }).method, "walking", "half aboard isn't sailing");
+  assert.deepEqual(partyMethod({ members, mounts: [horse, pony], boatUuid: "Actor.ship" }), { method: "sailing", boatUuid: "Actor.ship", mounts: 2, ride: { "Actor.a": "Bessie", "Actor.b": "Nib" } },
+    "aboard beats riding; the mounts still eat");
+  assert.equal(partyMethod({ members, boatUuid: null }).method, "walking", "ashore: walking");
+  assert.equal(partyMethod({ members, boats: [{ uuid: "Actor.ship", aboard: members }] }).method, "walking", "a ship's Passengers list no longer decides");
   assert.equal(partyMethod({ members: [] }).method, "walking");
+});
+
+test("boarding or disembarking mid-day: spent hexes stay spent, the budget becomes the new method's (#602)", () => {
+  const walking = openDay(defaultOverlandState(), { now: 0, method: "walking", pushed: false, base: 4 }).state;
+  const walked = spendMove(walking, { cost: 1, hex: null }).state;
+  const { state: sailing, changed } = switchMethod(walked, { method: "sailing", boatUuid: "Actor.ship", base: 2 });
+  assert.ok(changed);
+  assert.deepEqual([sailing.method, sailing.boatUuid, sailing.base, sailing.budget, sailing.spent, sailing.pointSeconds], ["sailing", "Actor.ship", 2, 2, 1, 14400]);
+  const ashore = switchMethod(sailing, { method: "walking", base: 4 }).state;
+  assert.deepEqual([ashore.method, ashore.boatUuid, ashore.budget, ashore.spent], ["walking", null, 4, 1]);
+  const pushed = openDay(defaultOverlandState(), { now: 0, method: "walking", pushed: true, base: 4 }).state;
+  assert.equal(switchMethod(pushed, { method: "sailing", boatUuid: "Actor.ship", base: 2 }).state.budget, 3, "a pushed day stays pushed");
+  const noDay = switchMethod(defaultOverlandState(), { method: "sailing", boatUuid: "Actor.ship", base: 2 }).state;
+  assert.deepEqual([noDay.method, noDay.budget], ["sailing", 0], "no day open: only the method, for the next Start day and the pricing");
+  assert.equal(switchMethod(walking, { method: "sailing", boatUuid: "Actor.ship", base: 0 }).state.budget, 4, "a method nothing prices keeps the budget");
 });
 
 test("the standing pace: today's too until the party moves or forages, the next dawn's after (#257)", () => {

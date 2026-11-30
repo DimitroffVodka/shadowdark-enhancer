@@ -53,11 +53,12 @@ import {
   defaultOverlandState, normalizeOverlandState, startTravel, setHex, setAutoGoal as setAutoGoalState, recordForage,
   pickTravelToken, forageRefusal, setWeather, weatherHolds, weatherAdvantage, weatherFormula,
   weatherFromRoll, harshToday, WEATHER_RULES, METHODS, openDay, spendMove, priceMove, moveVerdict, hexCost,
-  dayChecks, dueChecks, markCheck, passChecks, setPending, setEncounter, forageDC, closeDay, planRations, partyMethod, setPace,
+  dayChecks, dueChecks, markCheck, passChecks, setPending, setEncounter, forageDC, closeDay, planRations, partyMethod, setPace, switchMethod,
   checkSettings, encounterChance, checkHalf, makeCampState, campEndAt, campLightsOut, interruptRest, walkMs, walkSlices, lapseMs, WALK_SLICE_MS,
 } from "./overland-state-core.mjs";
 import { PARTY_FLAG, extrasParties, joinExtras, placePartyToken, wearPartyHex } from "./hex-rules.mjs";
 import { Party, isNativeParty, isLegacyParty } from "../party/party.mjs";
+import { ABOARD_FLAG, mayBoard } from "../party/party-core.mjs";
 import { chooseParty } from "./party-choice.mjs";
 import { isPartyDeployed } from "../party/party-movement.mjs";
 import { prepareCampNight, autoCampNight, finishCampNight, campOf, requestCamp, closeWaitingCamp } from "../camping/camping.mjs";
@@ -210,6 +211,7 @@ function chooseToken(only = null) {
     partyTokens: partyTokens.map((tok) => tok.document.uuid),
     controlled: controlled.map((tok) => tok.document.uuid),
     players: controlled.filter((tok) => tok.actor?.type === "Player").map((tok) => tok.document.uuid),
+    ships: controlled.filter((tok) => tok.actor?.type === BOAT_TYPE).map((tok) => tok.document.uuid),
   });
   if (!pick.uuid) return { tokenUuid: null, reason: pick.reason, partyActors };
   const token = tokens.find((tok) => tok.document.uuid === pick.uuid);
@@ -271,6 +273,7 @@ export async function startOverland() {
   if (!isHexMapScene()) { ui.notifications?.warn(t("SDE.overland.notify.notHexMap")); return false; }
   let chosen = chooseToken();
   if (chosen.reason === "player") { ui.notifications?.warn(t("SDE.overland.notify.playerToken")); return false; }
+  if (chosen.reason === "ship") { ui.notifications?.warn(t("SDE.overland.notify.shipToken")); return false; }
   // No party token here and nothing selected: the party comes onto the map as
   // one (#257): the Extras party when there is exactly one, else the module's own.
   if (chosen.reason === "none") {
@@ -313,6 +316,62 @@ export async function startOverland() {
   // From nothing, Start is also the session boundary a crawl's Start is (Session Recap); End travel is its pair.
   if (fromOff) Hooks.callAll(`${MODULE_ID}.crawlStart`, CrawlState._state);
   return true;
+}
+
+/**
+ * Board a ship (#602) from the party sheet: the party's owner or a GM, any Boat actor, owned or not.
+ * `scene`: where the one-hex rule is read, the scene the boarder is looking at.
+ * @returns {Promise<{ok:boolean, error?:string}>}
+ */
+export function boardShip(party, boatUuid, scene = globalThis.canvas?.scene) {
+  const data = { action: "board", partyId: party?.id ?? null, boatUuid: boatUuid ?? null, sceneId: scene?.id ?? null };
+  return isActiveGM() ? applyAction(data, game.user) : queryActiveGM(OVERLAND_QUERY, data, { label: t("SDE.overland.relayLabel") });
+}
+
+/** Disembark (#602): the ship's token comes back on the party's hex of `scene`, and the party token wears its own art. */
+export function disembarkShip(party, scene = globalThis.canvas?.scene) {
+  const data = { action: "disembark", partyId: party?.id ?? null, sceneId: scene?.id ?? null };
+  return isActiveGM() ? applyAction(data, game.user) : queryActiveGM(OVERLAND_QUERY, data, { label: t("SDE.overland.relayLabel") });
+}
+
+/** A party's and a ship's tokens on a scene, as the grid offsets of their centres. */
+function cellsOn(scene, party, ship) {
+  const cells = (id) => (scene?.tokens?.contents ?? []).filter((tok) => tok.actorId === id).map((tok) => scene.grid.getOffset(tok.getCenterPoint()));
+  const near = (a, b) => (a.i === b.i && a.j === b.j) || scene.grid.testAdjacency(a, b);
+  return { party: cells(party.id), ship: cells(ship.id), near };
+}
+
+/** The scene a board or disembark reads: the travel token's when this party travels, else the one the asker looks at. */
+function boardingScene(party, sceneId) {
+  const travel = travelParty()?.id === party.id ? fromUuidSync(_state.tokenUuid ?? "")?.parent : null;
+  return travel ?? game.scenes?.get(sceneId ?? "") ?? null;
+}
+
+/** The party's tokens on hex maps wear the ship's art while aboard, their own standard ashore (wearPartyHex reads the flag). */
+async function dressPartyTokens(party) {
+  for (const scene of game.scenes ?? []) {
+    for (const tok of scene.tokens.filter((x) => x.actorId === party.id)) await wearPartyHex(tok).catch((err) => console.error(`${MODULE_ID} | party token art`, err));
+  }
+}
+
+/** The ship goes ashore with the party (#602): its token, visible, on the party's hex; a ship with no token here gets one. */
+async function landShip(scene, party, ship) {
+  const at = scene?.tokens.find((tok) => tok.actorId === party.id);
+  if (!at) return;
+  const center = at.getCenterPoint();
+  const place = (w, h) => ({ x: Math.round(center.x - (w * scene.grid.sizeX) / 2), y: Math.round(center.y - (h * scene.grid.sizeY) / 2) });
+  const own = scene.tokens.find((tok) => tok.actorId === ship.id);
+  if (own) return own.update({ ...place(own.width, own.height), hidden: false }, { animate: false });
+  const doc = await ship.getTokenDocument({ hidden: false });
+  await scene.createEmbeddedDocuments("Token", [{ ...doc.toObject(), ...place(doc.width, doc.height) }]);
+}
+
+/** The travel method follows the party at once (#602): spent hexes stay spent, the budget becomes the new method's. */
+async function methodFollows(party) {
+  if (travelParty()?.id !== party.id) return;
+  const read = partyReading();
+  const { state, changed } = switchMethod(_state, { method: read.method, boatUuid: read.boatUuid, base: baseFor(read), hourSeconds: hourSeconds() });
+  if (changed) await commit(state);
 }
 
 /** End travel (GM). The travel state and any open day are kept. */
@@ -699,17 +758,18 @@ export async function startDay({ method = null, pushed = null, boatUuid = null, 
 /**
  * The party as the Method step reads it (partyMethod): the members, the
  * mounts carrying them (a Mount's riders are its `occupants` flag) and the
- * boats they're aboard (a Boat's `occupants`).
+ * ship the travelling party is aboard (its own `aboard` flag, #602).
  * @returns {{method:string, boatUuid:string|null, mounts:number, ride:Object<string,string>}}
  */
 export function partyReading() {
   const members = _state.members.map((id) => game.actors.get(id)?.uuid).filter(Boolean);
   const mounts = game.actors.filter((a) => a.type === MOUNT_TYPE)
     .map((a) => ({ name: a.name, riders: a.getFlag(MODULE_ID, "occupants") ?? [] }));
-  const boats = game.actors.filter((a) => a.type === BOAT_TYPE)
-    .map((b) => ({ uuid: b.uuid, name: b.name, aboard: b.system?.occupants ?? [] }));
-  return partyMethod({ members, mounts, boats });
+  return partyMethod({ members, mounts, boatUuid: aboardShip(travelParty())?.uuid ?? null });
 }
+
+/** The Boat actor a party is aboard (#602), or null: none, or a ship since deleted. */
+export const aboardShip = (party) => boatActor(party?.getFlag?.(MODULE_ID, ABOARD_FLAG));
 
 /** Today's hexes at a normal pace for the party as it is now, or 0 when nothing says. */
 function baseFor({ method, boatUuid }) {
@@ -1033,7 +1093,12 @@ function priceTravelMove(doc, origin, waypoints) {
 function refusalText(why, { cost, blocked }) {
   if (why === "noDay") return t("SDE.overland.notify.noDay");
   if (why === "pending") return t("SDE.overland.notify.pending");
-  if (why === "impassable") return t("SDE.overland.notify.impassable", { num: blocked?.num ?? "", terrain: blocked?.terrain ?? "" });
+  if (why === "impassable") {
+    // Closed in calm weather too (water on foot, land under sail, lava): not today's storm.
+    const ground = !Number.isFinite(costToday({ stormy: false, harsh: false })(blocked, null) ?? 1);
+    const data = { num: blocked?.num ?? "", terrain: blocked?.terrain ?? "" };
+    return ground ? t("SDE.overland.notify.impassableGround", data) : t("SDE.overland.notify.impassable", data);
+  }
   return t("SDE.overland.notify.bounce", { cost, left: Math.max(0, _state.budget - _state.spent), budget: _state.budget });
 }
 
@@ -1807,6 +1872,28 @@ export function applyAction(data, user) {
         const party = travelParty();
         if (isNativeParty(party)) await closeWaitingCamp(party, user).catch((err) => console.warn(`${MODULE_ID} | Safe rest: the waiting camp stays`, err));
         await campLine([t("SDE.overland.rest.done", { time: dateParts(game.time.calendar, game.time.worldTime).time })]);
+        return { ok: true };
+      }
+      case "board":
+      case "disembark": {
+        const party = game.actors.get(data.partyId ?? "");
+        if (!isOwnParty(party)) return { ok: false, error: t("SDE.overland.notify.unknown") };
+        if (!user.isGM && !party.testUserPermission(user, "OWNER")) return notPartyOwner(user);
+        const scene = boardingScene(party, data.sceneId), aboard = aboardShip(party);
+        if (data.action === "board") {
+          const ship = boatActor(data.boatUuid);
+          if (!ship || ship.pack) return { ok: false, error: t("SDE.party.boat.notBoat") };
+          if (aboard) return { ok: false, error: t("SDE.party.boat.alreadyAboard", { boat: aboard.name }) };
+          if (!mayBoard(cellsOn(scene, party, ship))) return { ok: false, error: t("SDE.party.boat.tooFar", { boat: ship.name }) };
+          await party.setFlag(MODULE_ID, ABOARD_FLAG, ship.uuid);
+          const hide = (scene?.tokens ?? []).filter((tok) => tok.actorId === ship.id && !tok.hidden).map((tok) => ({ _id: tok.id, hidden: true }));
+          if (hide.length) await scene.updateEmbeddedDocuments("Token", hide);
+        } else {
+          await party.unsetFlag(MODULE_ID, ABOARD_FLAG);
+          if (aboard) await landShip(scene, party, aboard);
+        }
+        await dressPartyTokens(party);
+        await methodFollows(party);
         return { ok: true };
       }
       case "fastTravel": {

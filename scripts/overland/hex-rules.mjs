@@ -22,7 +22,7 @@ import { MODULE_ID } from "../shared/module-id.mjs";
 import { isHexRulesScene } from "../encounter/encounter-terrain.mjs";
 import { Party } from "../party/party.mjs";
 import { emblemStandardPath } from "../party/party-token.mjs";
-import { normalizeParty } from "../party/party-core.mjs";
+import { ABOARD_FLAG, normalizeParty } from "../party/party-core.mjs";
 import { ownsHexFog, positionDisclosed } from "../hex-map/hex-fog.mjs";
 
 /** Actor flag: this NPC is the Enhancer's party (a party without Extras). */
@@ -158,6 +158,15 @@ export async function placePartyToken(actor = null, scene = globalThis.canvas?.s
   return token ?? null;
 }
 
+/** The token art of the ship a party is aboard (#602), or null. */
+function shipArt(actor) {
+  try {
+    const uuid = actor?.getFlag?.(MODULE_ID, ABOARD_FLAG);
+    const ship = uuid ? fromUuidSync(uuid) : null;
+    return ship?.prototypeToken?.texture?.src || ship?.img || null;
+  } catch { return null; }
+}
+
 /**
  * Make a party token the party's standard on a hex map (GM): its scene token only,
  * so the actor keeps its portrait everywhere else. Once: a token already
@@ -167,7 +176,8 @@ export async function placePartyToken(actor = null, scene = globalThis.canvas?.s
  */
 export async function wearPartyHex(token) {
   if (!game.user?.isGM || !token || !isHexRulesScene(token.parent)) return;
-  const src = (token.actor && await emblemStandardPath(token.actor)) || PARTY_TOKEN_IMG;
+  // Aboard a ship (#602), the party token wears the ship's art; ashore, the party's standard.
+  const src = shipArt(token.actor) || (token.actor && await emblemStandardPath(token.actor)) || PARTY_TOKEN_IMG;
   const style = { ...PARTY_TOKEN_STYLE, texture: { ...PARTY_TOKEN_STYLE.texture, src } };
   // A token dressed by an older version wears another picture at another size: re-dress it.
   const { texture } = token;

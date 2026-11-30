@@ -237,23 +237,24 @@ export function filledTables(stored) {
  * Hexes of movement a terrain costs to enter, for `rules` from rulesFrom().
  *
  * A row's own cost wins; a row with a type and no cost costs its type's
- * (the Terrain types table). A boat uses the row's boat cost where it has one.
+ * (the Terrain types table). A boat uses the row's boat cost where it has one;
+ * `sailing` uses only that, and a row with none is impassable (a ship can't sail onto land).
  * Stormy weather makes normal terrain cost as difficult, and in a harsh
  * climate (`harsh`, from climate()) makes every terrain impassable that day.
  *
  * @param {object} rules
  * @param {string} terrain                 a tagger terrain word
- * @param {{boat?:boolean, weather?:string, harsh?:boolean}} [opts]
+ * @param {{boat?:boolean, sailing?:boolean, weather?:string, harsh?:boolean}} [opts]
  * @returns {number|null} Infinity when impassable, null when unknown or unfilled
  */
-export function terrainCost(rules, terrain, { boat = false, weather = "", harsh = false } = {}) {
+export function terrainCost(rules, terrain, { boat = false, sailing = false, weather = "", harsh = false } = {}) {
   const row = rules?.terrain?.[ruleKey(terrain)];
   if (!row) return null;
   // "stormy" or the table's own wording, "Stormy weather", in any case.
   const stormy = /^\s*stormy\b/i.test(String(weather ?? ""));
   if (stormy && harsh) return Infinity;
-  if (boat && row.boat !== null) return row.boat;
-  if (row.type === "impassable") return Infinity;
+  if ((boat || sailing) && row.boat !== null) return row.boat;
+  if (sailing || row.type === "impassable") return Infinity;
   if (stormy && row.type === "normal") return rules.terrainTypes.difficult ?? row.cost;
   return row.cost ?? rules.terrainTypes[row.type] ?? null;
 }

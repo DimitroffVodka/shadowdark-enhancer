@@ -625,18 +625,19 @@ async function statAndCharge(scene, raw, num) {
   return { stat, charged: previewCost(scene, [101, num]) };
 }
 
-test("a keyed or settlement hex on lava costs the difficult cost walking and sailing, and the stat is what travel charges", async () => {
-  for (const method of ["walking", "sailing"]) {
-    const scene = makeScene("s1");
-    travelling(scene, WATER, { state: { method } });
-    await warm(scene);
-    const { stat, charged } = await statAndCharge(scene, WATER, 108);
-    assert.deepEqual(charged, { cost: 2, blocked: null }, `${method}: difficult's 2`);
-    assert.deepEqual(stat, { type: "difficult", cost: 2 }, `${method}: the stat shows Difficult (2)`);
-    const city = await statAndCharge(scene, WATER, 117);
-    assert.equal(city.charged.cost, 2, "a city on lava too");
-    assert.equal(await drag([107, 108]), 2, `${method}: the move spends it`);
-  }
+test("a keyed or settlement hex on lava costs the difficult cost walking, and the stat is what travel charges; a ship can't sail onto it (#602)", async () => {
+  const scene = makeScene("s1");
+  travelling(scene, WATER, { state: { method: "walking" } });
+  await warm(scene);
+  const { stat, charged } = await statAndCharge(scene, WATER, 108);
+  assert.deepEqual(charged, { cost: 2, blocked: null }, "difficult's 2");
+  assert.deepEqual(stat, { type: "difficult", cost: 2 }, "the stat shows Difficult (2)");
+  const city = await statAndCharge(scene, WATER, 117);
+  assert.equal(city.charged.cost, 2, "a city on lava too");
+  assert.equal(await drag([107, 108]), 2, "the move spends it");
+  travelling(scene, WATER, { state: { method: "sailing" } });
+  await warm(scene);
+  assert.equal((await statAndCharge(scene, WATER, 108)).charged.cost, Infinity, "land with no With boat cost is closed to a ship");
 });
 
 test("an ordinary lava hex stays impassable, and a location on water is as it was", async () => {

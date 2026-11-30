@@ -151,6 +151,7 @@ function makeWorld({ gm = true, settings = {} } = {}) {
     const token = {
       id: data._id ?? nextId("tok"), actorId: data.actorId, x: data.x, y: data.y, width: data.width ?? 1, height: data.height ?? 1,
       level: data.level, shape: data.shape, actorLink: !!data.actorLink, name: data.name ?? "Token", flags: structuredClone(data.flags ?? {}),
+      disposition: data.disposition,
       texture: structuredClone(data.texture ?? { src: null }),
       light: structuredClone(data.light ?? { dim: 0, bright: 0 }),
       actor: w.actors.get(data.actorId) ?? null, parent: scene,
@@ -158,7 +159,7 @@ function makeWorld({ gm = true, settings = {} } = {}) {
         return structuredClone({
           _id: this.id, actorId: this.actorId, x: this.x, y: this.y, width: this.width, height: this.height,
           level: this.level, shape: this.shape, actorLink: this.actorLink, name: this.name, flags: this.flags, texture: this.texture,
-          light: this.light,
+          light: this.light, disposition: this.disposition,
         });
       },
       async update(data) {
@@ -761,6 +762,22 @@ test("setUp: the terrain's default map, the party and the monsters on it, a stag
   assert.deepEqual(BattleMaps.get(stored.id), { battle: stored, scene });
   assert.equal(BattleMaps.get("nope"), null);
   assert.equal(BattleMaps.get(), null);
+});
+
+test("setUp aboard a ship (#602): the deck by its boat type on the hex's water, its NPC passengers friendly after the party", async () => {
+  const { party } = seedActors(world);
+  const sailor = world.addActor({ id: "sailor", type: "NPC", name: "Sailor" });
+  _deps.party = async () => [...party, { actor: sailor, source: sourceFor("Sailor"), friendly: true }];
+  const asked = [];
+  _deps.maps = async () => ({ ...FAKE_LIBRARY, deckFor: (type) => (type === "Canoe" ? "rowboat" : null), deckMap: (deck, terrain) => { asked.push([deck, terrain]); return LAKE; } });
+  _deps.ship = async () => ({ system: { boatType: "Canoe" } });
+  const { map, scene } = await BattleMaps.setUp({ terrain: "ocean", travelling: true, view: false });
+  assert.deepEqual(asked, [["rowboat", "ocean"]]);
+  assert.equal(map, LAKE, "the canoe's deck, not the ocean's default");
+  const tokens = scene.tokens.contents;
+  assert.equal(tokens.length, party.length + 1);
+  assert.equal(tokens.find((t) => t.actor === sailor).disposition, 1, "the passenger is friendly");
+  assert.equal(await BattleMaps.setUp({ terrain: "forest", travelling: true, view: false }).then((a) => a.map), GROVE, "on land the ship changes nothing");
 });
 
 test("setUp: what it hands back is a copy, not the scene's stored flag", async () => {
@@ -2136,6 +2153,24 @@ test("the real party loader: a travel battle places the travelling party, whiche
   globalThis.game.shadowdarkEnhancer = { overland: { state: () => ({ tokenUuid: "garbage" }) } };
   assert.deepEqual(await names({ travelling: true }), ["Hero 1", "Hero 2"], "a travel token that cannot be read: the selected party");
   delete globalThis.fromUuidSync;
+});
+
+test("the real party loader: aboard a ship, its NPC passengers come after the characters, friendly; nobody twice (#602)", async () => {
+  Object.assign(_deps, { party: REAL_DEPS.party, ship: REAL_DEPS.ship });
+  globalThis.game.packs = [];
+  const hero = world.addActor({
+    id: "h1", type: "Player", name: "Hero 1", img: "h1.webp", system: { isPC: true }, prototypeToken: { texture: { src: "h1.webp" } },
+    async getTokenDocument() { return { toObject: () => sourceFor("Hero 1") }; },
+  });
+  const sailor = world.addActor({ id: "sailor", type: "NPC", name: "Sailor", async getTokenDocument() { return { toObject: () => sourceFor("Sailor") }; } });
+  const stranger = world.addActor({ id: "stranger", type: "Player", name: "Stranger" });
+  const ship = world.addActor({ id: "gull", type: `${MOD}.boat`, name: "Gull", system: { boatType: "Canoe", occupants: [sailor.uuid, hero.uuid, stranger.uuid] } });
+  world.addActor({
+    id: "party", type: "NPC", name: "The party", flags: { [MOD]: { party: true, aboard: ship.uuid, partyData: { version: 1, members: [hero.uuid], leaderUuid: hero.uuid, followLeader: true, formation: { slots: [] } } } },
+  });
+  const loaded = await _deps.party();
+  assert.deepEqual(loaded.map((p) => [p.actor.name, !!p.friendly]), [["Hero 1", false], ["Sailor", true]], "another party's character aboard stays off the deck");
+  assert.equal((await _deps.ship())?.name, "Gull");
 });
 
 test("setUp: a travelling battle asks the loader for the travelling party; one that is not travelling does not", async () => {
