@@ -32,6 +32,11 @@ test("presetUpdate fills the whole row from an imported boat, HP full", () => {
   assert.equal(u["system.crew.required"], 4);
   assert.deepEqual(u["system.properties"], { crew: true, fast: false, rowGalley: true, unseaworthy: false, weapons: true });
   assert.equal(presetUpdate("Raft", { properties: { unseaworthy: true } })["system.crew.required"], 0);
+  // a full hull stops a running sinking countdown
+  assert.equal(u["system.sinking.active"], false);
+  assert.equal(u["system.sinking.roundsRemaining"], 0);
+  const refit = { hp: { value: u["system.hp.value"], max: u["system.hp.max"] }, sinking: { active: u["system.sinking.active"], roundsRemaining: u["system.sinking.roundsRemaining"] } };
+  assert.equal(shipState(refit).key, "afloat");
 });
 
 test("mountRefusal: Weapons property, two mounts, trebuchet on galleons only", () => {

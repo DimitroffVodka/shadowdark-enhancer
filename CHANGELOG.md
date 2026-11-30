@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- **A ship sheet that plays.** Pick a boat type and the sheet fills cost, speed, AC, HP, gear slots and properties from your imported Player's Guide boats. The header shows the hull's state (Afloat, Damaged, Sinking with rounds left, Sunk), speed in hexes a day and feet a round, passengers against capacity and crew against required. Repair restores the hull and posts the cost, 1 gp per HP over a week. (#603)
+- **Siege weapons by the book.** Up to two mounts, only on a boat with the Weapons property, and trebuchets only on a galleon. Each weapon is assembled (10 rounds in combat), loaded and given an operator; Fire posts the attack and damage in one card, with Exploding rolled out and Blast noted, and spends the ammunition. Reload takes the operator's turn. Weapons mounted before this keep working. (#603)
+
+### Fixed
+
+- **Dropping on a boat or mount sheet no longer counts twice.** Cargo dropped on the sheet was added twice, and a weapon could be mounted past the limit.
+
 ## [0.26.0] — 2026-11-28
 
 ### Added

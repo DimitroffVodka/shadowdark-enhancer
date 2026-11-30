@@ -6,7 +6,7 @@ Two Actor sub-types with dedicated sheets, for *Western Reaches* mounts,
 boats, and siege vehicles. Warband units have their own: see
 [Warbands](Warbands.md).
 
-![The Boat sheet](images/boat-sheet.png)
+![The ship sheet on the Weapons tab: a damaged galleon with a ballista ready to fire and a dismantled trebuchet](images/boat-sheet.png)
 
 ---
 
@@ -117,8 +117,8 @@ with a warning when short. Five tabs below:
 
 ### Crew roles
 
-Assign each occupant a role on the **Deck** tab. The role displays
-as a badge (⚓ Captain, 🎯 Gunner) and enables vehicle actions:
+Assign each occupant a role on the **Deck** tab with the drop-down beside
+their name. The role enables vehicle actions:
 
 - **Captain:** Controls the vessel. The Overview Command box displays the
   captain and a **Right the ship (CS3)** button. (Righting a capsized vessel is
@@ -129,8 +129,9 @@ as a badge (⚓ Captain, 🎯 Gunner) and enables vehicle actions:
 - **Crew:** Trained hands operating the vessel.
 
 **Crew requirements:** WR's *Crew (C)* property requires 4+ trained crew to
-move. The **Crew aboard** counter tallies Captains, Gunners, Crew, and the
-**Hired crew** field. Plain Passengers do not count toward crew requirements.
+move. The header's **Crew** reads aboard / required: aboard tallies Captains,
+Gunners, Crew, and the **Hired crew** field. Plain Passengers do not count
+toward crew requirements.
 
 ### Boat types
 

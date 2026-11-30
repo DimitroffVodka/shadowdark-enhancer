@@ -1,7 +1,7 @@
 # Shadowdark Enhancer — File Inventory
 
 <!-- inventory:stats:start -->
-2272 tracked files · ~285,800 lines of code/markup across scripts+templates+styles+test.
+2270 tracked files · ~285,800 lines of code/markup across scripts+templates+styles+test.
 `v0.26.0` in both `module.json` and `package.json`.
 <!-- inventory:stats:end -->
 **Layout reflects the 2026-07-21 feature-folder reorganization (v0.11.0 cycle).**
@@ -495,7 +495,7 @@
 | `register-actors.mjs` | 114 | Registers `shadowdark-enhancer.mount` / `.warband` / `.boat` (models + sheets, in `i18nInit`): the warband's NpcSD subclass with fixed HP, its linked-token and commander-cleared create hook, and Make a Warband. |
 | `boat-data-model.mjs` | 115 | Boat data model — WR vessel rules. |
 | `boat-sheet.mjs` | 421 | Ship sheet: type picker, hull, Deck / Weapons / Hold / Notes, siege Fire / Reload / Assemble, repairs. |
-| `ship-rules.mjs` | 204 | Pure ship rules (PGWR pp.118-119): state, repairs, type presets, mount limits, siege weapon state. |
+| `ship-rules.mjs` | 206 | Pure ship rules (PGWR pp.118-119): state, repairs, type presets, mount limits, siege weapon state. |
 | `npc-stat-sheet.mjs` | 287 | The NPC stat block as an ApplicationV2 actor sheet, shared by the Mount and the Warband: header and tabs, HP/AC/level, attacks, specials, features, spells, description, effects and the system's own data-action names (item-attack, roll-hp, cast-npc-spell...) mapped to V2 actions, tab handling and emulateItemDrop. Markup in templates/actors/npc-stat/. |
 | `mount-sheet.mjs` | 337 | Mount sheet — an ApplicationV2 actor sheet over the NPC data model: stats, riders, gear, mount rules, spells, notes, effects. |
 | `mount-scores-core.mjs` | 13 | Pure mount full-score defaults, uncapped modifier conversion, separate damage and effective scores. |

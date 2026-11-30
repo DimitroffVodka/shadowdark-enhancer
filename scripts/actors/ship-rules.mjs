@@ -53,7 +53,7 @@ export function repairQuote(sys) {
 
 /**
  * The update a type pick makes, read from an imported boat of that type.
- * HP starts full; crew required follows the Crew property.
+ * HP starts full (so any sinking countdown stops); crew required follows the Crew property.
  * @param {string} type  the picked type name
  * @param {object} src   the imported boat's system data
  */
@@ -67,6 +67,8 @@ export function presetUpdate(type, src) {
     "system.ac": Number(src?.ac ?? 0),
     "system.hp.max": hp,
     "system.hp.value": hp,
+    "system.sinking.active": false,
+    "system.sinking.roundsRemaining": 0,
     "system.gearSlots.max": Number(src?.gearSlots?.max ?? 0),
     "system.crew.required": props.crew ? CREW_PROPERTY_MIN : 0,
     "system.properties": props,
