@@ -134,8 +134,9 @@ copy, so it shows without Extras. The drawn map does not draw `overlay_asset`.
 The fog hides keyed art the way it hides a location. A player sees the picture
 once the hex's location is found, and ordinary ground before that: a hex tagged
 `keyed_location` with no terrain of its own takes the ground most of its
-neighbours have. The GM always sees the picture, at half strength until it is
-found. Settlements show their settlement picture to everyone, found or not.
+neighbours have. The GM always sees the picture whole; until the party finds it,
+a small **?** badge near the top of the hex marks it (a baked map shows it whole
+with no badge). Settlements show their settlement picture to everyone, found or not.
 
 ## 5. Bake map and Export image
 

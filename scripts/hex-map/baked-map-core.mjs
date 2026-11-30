@@ -145,6 +145,7 @@ export function keyedOffset(key) {
  * players can't, the way Foundry shows the GM a hidden tile.
  */
 export function keyedSpriteView({ isGM, seen }) {
-  if (isGM) return { visible: true, alpha: seen ? 1 : 0.5 };
+  // Solid for the GM either way: a faded picture over its ground read as two tiles stacked. Unfound is marked instead.
+  if (isGM) return seen ? { visible: true, alpha: 1 } : { visible: true, alpha: 1, unfound: true };
   return { visible: seen, alpha: 1 };
 }
