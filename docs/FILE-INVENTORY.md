@@ -1,7 +1,7 @@
 # Shadowdark Enhancer — File Inventory
 
 <!-- inventory:stats:start -->
-2269 tracked files · ~285,200 lines of code/markup across scripts+templates+styles+test.
+2272 tracked files · ~285,800 lines of code/markup across scripts+templates+styles+test.
 `v0.26.0` in both `module.json` and `package.json`.
 <!-- inventory:stats:end -->
 **Layout reflects the 2026-07-21 feature-folder reorganization (v0.11.0 cycle).**
@@ -494,7 +494,8 @@
 |---|---:|---|
 | `register-actors.mjs` | 114 | Registers `shadowdark-enhancer.mount` / `.warband` / `.boat` (models + sheets, in `i18nInit`): the warband's NpcSD subclass with fixed HP, its linked-token and commander-cleared create hook, and Make a Warband. |
 | `boat-data-model.mjs` | 115 | Boat data model — WR vessel rules. |
-| `boat-sheet.mjs` | 142 | Boat sheet: Overview / Passengers & Crew / Cargo / Description. |
+| `boat-sheet.mjs` | 421 | Ship sheet: type picker, hull, Deck / Weapons / Hold / Notes, siege Fire / Reload / Assemble, repairs. |
+| `ship-rules.mjs` | 204 | Pure ship rules (PGWR pp.118-119): state, repairs, type presets, mount limits, siege weapon state. |
 | `npc-stat-sheet.mjs` | 287 | The NPC stat block as an ApplicationV2 actor sheet, shared by the Mount and the Warband: header and tabs, HP/AC/level, attacks, specials, features, spells, description, effects and the system's own data-action names (item-attack, roll-hp, cast-npc-spell...) mapped to V2 actions, tab handling and emulateItemDrop. Markup in templates/actors/npc-stat/. |
 | `mount-sheet.mjs` | 337 | Mount sheet — an ApplicationV2 actor sheet over the NPC data model: stats, riders, gear, mount rules, spells, notes, effects. |
 | `mount-scores-core.mjs` | 13 | Pure mount full-score defaults, uncapped modifier conversion, separate damage and effective scores. |
@@ -507,7 +508,7 @@
 | `warband-garrison.mjs` | 22 | The bastion a warband is garrisoned at: its name and which of the Granary and Barracks it has finished while it stands, for warband upkeep, healing and the Warband tab. |
 | `warband-combat.mjs` | 138 | Warbands in mass combat (#203): a warband's combatant takes its commander's initiative (on join and whenever either changes, Chaos rerolls included); automatic morale on the active GM from a per-client HP cache (falling to half, every hit below it; d20 + commander CHA vs 15/Loyal 9, advantage when leading), a 3-in-6 (Withdraw 1-in-6) rout that marks it defeated; the attack card's area note; the retraining warning on attack. |
 | `warband-upgrades.mjs` | 126 | What a warband's upgrades do (#201): Armor Upgrade, Tough, Training and Weapons Upgrade written into the stored fields they change in the same update as the tick, and taken off by the same amount (marked attacks only); each upgrade's book text read once from the Player's Guide p.250 into the warbandUpgradeText world setting for the sheet's hovers. |
-| `vehicle-sheet.mjs` | 457 | Shared party-like container base (ApplicationV2). |
+| `vehicle-sheet.mjs` | 379 | Shared party-like container base (ApplicationV2). |
 | `vehicle-rolls.mjs` | 81 | Shared helper-roll button handlers. |
 | `mount-load.mjs` | 50 | Shared mount load rule: 5 x STR modifier gear slots plus Sturdy/Wagon, riders at a flat 10 slots each, and a party-stash reservation. |
 

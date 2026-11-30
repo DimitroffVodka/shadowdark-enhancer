@@ -13,7 +13,7 @@ test("Boat sheet template: every data-action has a handler", async () => {
     for (const m of (await read(file)).matchAll(/^\s{6}([A-Za-z]+): \w+\.prototype\./gm)) handlers.add(m[1]);
   }
   const actions = new Set([...hbs.matchAll(/data-action="([A-Za-z]+)"/g)].map((m) => m[1]));
-  for (const action of ["changeTab", "placeTokens", "openOccupant", "removeOccupant", "openItem", "deleteItem", "weaponAttack", "weaponDamage",
+  for (const action of ["changeTab", "placeTokens", "openOccupant", "removeOccupant", "openItem", "deleteItem", "fireWeapon", "reloadWeapon", "assembleWeapon", "repairShip",
     "beginSinking", "advanceSinking", "stopSinking", "sinkChance", "rightShip"]) assert.ok(actions.has(action), `${action} is in the template`);
   for (const action of actions) assert.ok(handlers.has(action), `no handler for ${action}`);
 });
@@ -23,7 +23,7 @@ test("Boat sheet: tabs are anchors and the drop zones and role selects the scrip
   const tabs = [...hbs.matchAll(/<(a|button)\b[^>]*data-action="changeTab"/g)];
   assert.equal(tabs.length, 5);
   for (const [, tag] of tabs) assert.equal(tag, "a");
-  for (const hook of ['data-drop="occupant"', 'data-drop="inventory"', 'data-drop="weapon"', "select data-role", 'data-tab-content="overview"', 'name="system.notes"']) {
+  for (const hook of ['data-drop="occupant"', 'data-drop="inventory"', 'data-drop="weapon"', "data-role data-uuid", "data-boat-type", "data-operator", 'data-tab-content="overview"', 'name="system.notes"']) {
     assert.ok(hbs.includes(hook), `missing ${hook}`);
   }
   assert.equal([...hbs.matchAll(/data-tab-content="/g)].length, 5);

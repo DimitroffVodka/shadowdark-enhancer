@@ -14,8 +14,7 @@
  * rolls) and extends `_prepareContext` with type-specific data.
  */
 
-
-import { rollToChat, promptSiegeAttack } from "./vehicle-rolls.mjs";
+import { mountRefusal, NEW_SIEGE_FLAG } from "./ship-rules.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -66,8 +65,6 @@ export class VehicleSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       removeOccupant: VehicleSheet.prototype._onRemoveOccupant,
       openItem: VehicleSheet.prototype._onOpenItem,
       deleteItem: VehicleSheet.prototype._onDeleteItem,
-      weaponAttack: VehicleSheet.prototype._onWeaponAttack,
-      weaponDamage: VehicleSheet.prototype._onWeaponDamage,
     },
   };
 
@@ -205,7 +202,8 @@ export class VehicleSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     if (occZone) {
       occZone.addEventListener("dragover", (e) => { e.preventDefault(); occZone.classList.add("sde-drag-over"); });
       occZone.addEventListener("dragleave", () => occZone.classList.remove("sde-drag-over"));
-      occZone.addEventListener("drop", (e) => { occZone.classList.remove("sde-drag-over"); this._onDropActor(e); });
+      // stopPropagation: ActorSheetV2's own root drop handler would handle the same drop a second time.
+      occZone.addEventListener("drop", (e) => { e.stopPropagation(); occZone.classList.remove("sde-drag-over"); this._onDropActor(e); });
     }
 
     // Item drops: the Cargo zone loads gear; the Weapons zone mounts siege weapons
@@ -216,7 +214,7 @@ export class VehicleSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       const kind = zone.dataset.drop; // "inventory" | "weapon"
       zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("sde-drag-over"); });
       zone.addEventListener("dragleave", () => zone.classList.remove("sde-drag-over"));
-      zone.addEventListener("drop", (e) => { zone.classList.remove("sde-drag-over"); this._onDropItem(e, kind); });
+      zone.addEventListener("drop", (e) => { e.stopPropagation(); zone.classList.remove("sde-drag-over"); this._onDropItem(e, kind); });
     }
 
     // Crew role dropdowns (Passengers tab) — plain <select>s, no form name, so a
@@ -271,6 +269,8 @@ export class VehicleSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     if (!item) return;
     // Skip dropping an item already owned by this vehicle (a reorder, not an add).
     if (item.parent?.id === this.document.id) return;
+    // An imported siege weapon dropped in the hold is still a mount, with the same limits.
+    if (this._isSiegeWeapon(item)) zone = "weapon";
 
     if (zone === "weapon") {
       if (item.type !== "Weapon") {
@@ -278,22 +278,23 @@ export class VehicleSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
           ? "SDE.vehicle.notify.onlyWeaponsInventory" : "SDE.vehicle.notify.onlyWeaponsCargo", { item: item.name }));
         return;
       }
-      // Soft WR checks (the module adjudicates rather than hard-blocks): up to two
-      // siege weapons, trebuchets galleon-only, and a Weapons property to mount.
+      // PGWR p.118: the Weapons property, up to two siege weapons, trebuchets on galleons only.
       const sys = this.document.system;
-      const mounted = this.document.items.filter((i) => this._isSiegeWeapon(i)).length;
-      if (!sys.properties?.weapons)
-        ui.notifications?.warn(game.i18n.format("SDE.vehicle.notify.noWeaponsProperty", { name: this.document.name }));
-      if (mounted >= 2)
-        ui.notifications?.warn(game.i18n.format("SDE.vehicle.notify.tooManySiege", { count: mounted + 1 }));
-      if (/trebuchet/i.test(item.name ?? "") && sys.boatType !== "Galleon")
-        ui.notifications?.warn(game.i18n.format("SDE.vehicle.notify.trebuchetGalleonOnly",
-          { type: sys.boatType || game.i18n.localize("SDE.vehicle.vessel") }));
-      // Stamp the siege flag so it's classified onto the Weapons tab (supports
-      // home-brew weapons dropped here, not just imported ones).
+      const refusal = mountRefusal({
+        weapons: sys.properties?.weapons,
+        mounted: this.document.items.filter((i) => this._isSiegeWeapon(i)).length,
+        boatType: sys.boatType,
+        itemName: item.name,
+      });
+      if (refusal) {
+        ui.notifications?.warn(game.i18n.format(refusal, { name: this.document.name, item: item.name, type: sys.boatType || this.document.name }));
+        return;
+      }
+      // Stamp the siege flag so it's classified onto the Weapons tab (home-brew
+      // weapons too); it comes out of the hold dismantled and empty (PGWR p.119).
       const obj = item.toObject();
       obj.flags ??= {};
-      obj.flags["shadowdark-enhancer"] = { ...(obj.flags["shadowdark-enhancer"] ?? {}), siegeWeapon: true };
+      obj.flags["shadowdark-enhancer"] = { ...(obj.flags["shadowdark-enhancer"] ?? {}), siegeWeapon: true, siege: { ...NEW_SIEGE_FLAG } };
       await this.document.createEmbeddedDocuments("Item", [obj]);
       return;
     }
@@ -336,85 +337,6 @@ export class VehicleSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   async _onDeleteItem(event, target) {
     const id = target.closest("[data-item-id]")?.dataset.itemId;
     if (id) await this.document.deleteEmbeddedDocuments("Item", [id]);
-  }
-
-  /**
-   * Attack with a mounted weapon, operated by a crew member (a Passenger).
-   *
-   * Per the designer's ruling the operator uses their *ranged* attack bonus:
-   * the ability modifier (DEX for the ranged siege weapons, STR for any melee
-   * weapon) plus any flat attack bonuses the actor carries. Shadowdark has no
-   * level-based attack scaling, so ability mod is the whole of it for most crew.
-   * An untrained operator fires at disadvantage (Kelsey's house rule) — offered
-   * as a roll-mode choice, not forced, so ADV (e.g. a Thief's Thievery) can
-   * cancel it into a flat roll.
-   */
-  async _onWeaponAttack(event, target) {
-    const item = this.document.items.get(target.closest("[data-item-id]")?.dataset.itemId);
-    if (!item) return;
-
-    const uuids = this.document.system.occupants ?? [];
-    const crew = (await Promise.all(uuids.map((u) => fromUuid(u).catch(() => null)))).filter(Boolean);
-    if (!crew.length) {
-      ui.notifications?.warn(game.i18n.format("SDE.vehicle.notify.needCrew",
-        { occupants: game.i18n.localize(this.occupantLabel), item: item.name }));
-      return;
-    }
-
-    // An assigned Gunner (Passengers tab) is the default operator.
-    const roles = this.document.system.roles ?? [];
-    const roleOf = (a) => roles.find((r) => r.uuid === a.uuid)?.role || "";
-    const gunner = crew.find((a) => roleOf(a) === "gunner");
-    const picked = await promptSiegeAttack({
-      title: game.i18n.format("SDE.vehicle.attackTitle", { item: item.name }),
-      operators: crew.map((a) => ({
-        value: a.uuid,
-        label: roleOf(a) === "gunner" ? game.i18n.format("SDE.vehicle.gunnerOption", { name: a.name }) : a.name,
-      })),
-      preselect: gunner?.uuid,
-    });
-    if (!picked) return;
-    const operator = crew.find((a) => a.uuid === picked.operator);
-    if (!operator) return;
-
-    const ranged = item.system?.type !== "melee"; // siege weapons import as ranged
-    const abl = ranged ? "dex" : "str";
-    const mod = Number(operator.system?.abilities?.[abl]?.mod ?? 0) || 0;
-    const b = operator.system?.bonuses ?? {};
-    const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
-    const extra = num(b.attackBonus) + (ranged ? num(b.rangedAttackBonus) : num(b.meleeAttackBonus));
-    const total = mod + extra;
-
-    // Shadowdark advantage/disadvantage: keep highest / lowest of two d20.
-    const d20 = picked.mode === "advantage" ? "2d20kh1"
-      : picked.mode === "disadvantage" ? "2d20kl1" : "1d20";
-    const flavorKey = picked.mode === "advantage" ? "SDE.vehicle.attackFlavorAdvantage"
-      : picked.mode === "disadvantage" ? "SDE.vehicle.attackFlavorDisadvantage" : "SDE.vehicle.attackFlavor";
-    const sign = total >= 0 ? "+" : "";
-    const esc = foundry.utils.escapeHTML;
-    await rollToChat(`${d20} + ${total}`, {
-      actor: operator,
-      flavor: game.i18n.format(flavorKey, {
-        item: esc(item.name), operator: esc(operator.name), vehicle: esc(this.document.name),
-        ability: abl.toUpperCase(), bonus: `${sign}${total}`,
-      }),
-    });
-  }
-
-  /** Roll a mounted weapon's damage (its own damage die, e.g. a siege 3d6). */
-  async _onWeaponDamage(event, target) {
-    const item = this.document.items.get(target.closest("[data-item-id]")?.dataset.itemId);
-    if (!item) return;
-    // Siege weapons keep their full multi-die formula ("3d6") in a flag; regular
-    // weapons carry a single die in system.damage.
-    const die = item.getFlag("shadowdark-enhancer", "siegeDamage")
-      || item.system?.damage?.oneHanded || item.system?.damage?.twoHanded || "";
-    if (!die) { ui.notifications?.warn(game.i18n.format("SDE.vehicle.notify.noDamageDie", { item: item.name })); return; }
-    const formula = /^\d/.test(die) ? die : `1${die}`;   // "d8" → "1d8"; "3d6" stays
-    await rollToChat(formula, {
-      actor: this.document,
-      flavor: game.i18n.format("SDE.vehicle.damageFlavor", { item: foundry.utils.escapeHTML(item.name), formula }),
-    });
   }
 
   /** Place tokens for every occupant that isn't already on the canvas. */
