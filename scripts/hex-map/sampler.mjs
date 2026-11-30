@@ -38,6 +38,20 @@ export function backgroundTransform(canvasRef = globalThis.canvas) {
 }
 
 /**
+ * Show a scene and wait until the canvas has drawn it. Scene#view refuses, with only a warning, while the canvas is
+ * still loading (the A0 print takes seconds), so anything that reads the picture right after it found none.
+ * @returns {Promise<boolean>} whether the canvas now shows this scene
+ */
+export async function viewLoaded(scene, { canvasRef = globalThis.canvas, waitMs = 120000, stepMs = 200 } = {}) {
+  const until = Date.now() + waitMs;
+  const settle = async () => { while (canvasRef?.loading && Date.now() < until) await new Promise((r) => setTimeout(r, stepMs)); };
+  await settle();
+  if (canvasRef?.scene?.id !== scene.id) await scene.view();
+  await settle();
+  return canvasRef?.scene?.id === scene.id;
+}
+
+/**
  * Every grid cell whose centre lies inside the background image.
  * @returns {{error:string}|{cells:object[], transform:object, cellW:number, cellH:number, even:boolean}}
  *   `error` is a translation key, not a sentence: whoever shows it localises it.

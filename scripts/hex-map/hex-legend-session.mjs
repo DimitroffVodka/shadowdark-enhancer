@@ -35,7 +35,7 @@ export const legendNamed = (scene) => !!legendReport(decodeFixes(scene?.getFlag(
 export async function openLegendSession({ sceneId, folder = "", onProgress = null }) {
   const scene = game.scenes.get(sceneId);
   if (!game.user?.isGM || !scene) throw new Error("This map is not here to read.");
-  await scene.view();
+  await (await import("./sampler.mjs")).viewLoaded(scene);
   const [{ HexTaggerApp, ALL_CRAWLS, SPLIT, SHEET_SIZE },{ sourceFolderName }] = await Promise.all([import("./hex-tagger-app.mjs"), import("../shared/compendium-suite.mjs")]);
   const app = new HexTaggerApp();
   app._headless = true;
