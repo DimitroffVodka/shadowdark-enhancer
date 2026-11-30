@@ -97,19 +97,26 @@ export async function advanceSinking(boat, mark = null) {
 }
 
 /**
- * The boats in this fight: one whose occupants include a combatant, or whose
- * party aboard (#602) has a member fighting.
+ * The boats in this fight: one with a token on the combat's scene, one whose
+ * occupants include a combatant, or one whose party aboard (#602) has a member
+ * fighting. A ship token not linked to its actor is a ship of its own (its
+ * HP, sinking and flags live on the token), so it counts as itself.
  */
 function boatsInFight(combat) {
   const fighting = new Set(combat.combatants.contents.flatMap((c) => [c.actor?.uuid, c.actorId ? `Actor.${c.actorId}` : null]).filter(Boolean));
+  // A roster that can't be read (the system's own "Party" type, a malformed legacy roster) is skipped, not fatal.
+  const members = (p) => { try { return Party.members(p); } catch { return []; } };
   const viaParty = new Set(Party.list()
-    .filter((p) => Party.members(p).some((u) => fighting.has(u)))
+    .filter((p) => p.type !== "Party" && members(p).some((u) => fighting.has(u)))
     .map((p) => p.getFlag(MODULE_ID, ABOARD_FLAG)).filter(Boolean));
-  return game.actors.filter((a) => a.type === BOAT
-    && (viaParty.has(a.uuid) || (a.system.occupants ?? []).some((u) => fighting.has(u))));
+  const boats = new Map();
+  for (const tok of combat.scene?.tokens?.contents ?? []) if (tok.actor?.type === BOAT) boats.set(tok.actor.uuid, tok.actor);
+  for (const a of game.actors.filter((x) => x.type === BOAT
+    && (viaParty.has(x.uuid) || (x.system.occupants ?? []).some((u) => fighting.has(u))))) boats.set(a.uuid, a);
+  return [...boats.values()];
 }
 
-async function onUpdateCombat(combat, changed) {
+async function onUpdateCombat(combat, changed, options) {
   if (!isActiveGM() || !combat.started || !("round" in changed || "turn" in changed)) return;
   const now = { id: combat.id, round: combat.round };
   const boats = boatsInFight(combat);
@@ -120,7 +127,8 @@ async function onUpdateCombat(combat, changed) {
       if (tick) await advanceSinking(boat, tick.mark);
     }
   }
-  // The ship acts on its captain's turn: say so.
+  // The ship acts on its captain's turn: say so (not again when the GM steps back to it).
+  if (options?.direction === -1) return;
   const turn = turnUuids(combat);
   for (const boat of boats) {
     if (shipState(boat.system).key === "sunk" || !isCaptainTurn(boat.system.roles, boat.system.occupants, turn)) continue;
@@ -132,6 +140,11 @@ async function onUpdateCombat(combat, changed) {
   }
 }
 
+/** Does this ship count its sinking down by itself in the running combat? */
+export function shipInFight(boat, combat = game.combat) {
+  return !!combat?.started && boatsInFight(combat).some((b) => b.uuid === boat.uuid);
+}
+
 /** HP brought to 0, by any means (the sheet, a siege hit, a macro), starts the sinking. */
 async function onUpdateActor(actor, changes) {
   if (actor.type !== BOAT || !isActiveGM() || changes?.system?.hp?.value === undefined) return;
@@ -139,6 +152,6 @@ async function onUpdateActor(actor, changes) {
 }
 
 export function registerShipCombat() {
-  Hooks.on("updateCombat", (combat, changed) => { onUpdateCombat(combat, changed).catch((err) => console.error(`${MODULE_ID} | ship combat`, err)); });
+  Hooks.on("updateCombat", (combat, changed, options) => { onUpdateCombat(combat, changed, options).catch((err) => console.error(`${MODULE_ID} | ship combat`, err)); });
   Hooks.on("updateActor", (actor, changes) => { onUpdateActor(actor, changes).catch((err) => console.error(`${MODULE_ID} | ship sinking`, err)); });
 }

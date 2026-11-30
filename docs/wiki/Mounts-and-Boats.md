@@ -148,7 +148,8 @@ import, picking a type sets only the type and you fill the stats in by hand.
 ### Repairs
 
 Damage shows as "1 week, X gp" (1 gp per HP, PGWR p.118). **Repair** restores
-full HP and posts the cost to chat.
+full HP, ends any sinking (a sunk ship repaired is afloat again), and posts the
+cost to chat.
 
 ### Siege weapons
 
@@ -189,17 +190,22 @@ Fire refuses with the reason until the next round. A ship needs someone on its
 Deck with the Captain role to move. The deck map doesn't scroll when the ship
 moves; Move records the movement and its consequence.
 
-A ship takes part in a fight when someone in its Passengers, or a member of a
-party aboard it, is in the combat.
+A ship takes part in a fight when it has a token on the combat's scene, or
+someone in its Passengers, or a member of a party aboard it, is in the combat.
+
+New boats' tokens are linked to their actor, so a ship's token and its sheet
+are one ship. A ship token from before this, not linked, is a ship of its own:
+open it from the token to see its HP and sinking, as with any unlinked token.
 
 ### Sinking countdown
 
 Sinking runs itself (PGWR p.118). When the ship's HP reaches 0, by a siege
 hit, the sheet or a macro, it starts sinking: 1d4 rounds, rolled to chat. In
 combat each new round counts it down with a chat line, and at 0 it is **Sunk**.
-Going back a round doesn't count. Outside combat, the Overview's **advance
-countdown** counts a round by hand; **begin sinking** and **stop sinking** stay
-for the GM, and a sunk ship can't sail or move.
+Going back a round doesn't count. A ship that isn't in the running fight keeps
+the Overview's **advance countdown**, which counts a round by hand; **begin
+sinking** and **stop sinking** stay for the GM, and a sunk ship can't sail or
+move.
 
 **Unseaworthy** (PGWR p.118): when a travel day starts in a storm with the ship
 on an ocean or arctic sea hex, its sinking chance is rolled: 1 in 6 the first
@@ -293,6 +299,12 @@ browser reload.
 **A dropped actor did not become an occupant.**
 Drop the actor token or sheet directly onto the **Riders** (mount) or
 **Deck** (boat) tab rather than the Overview tab.
+
+**The ship won't sail, or stops mid-day.**
+Start day, a move under sail and Fast travel all say why: the ship has the Crew
+property and fewer than 4 trained crew aboard (fill **Hired crew** on the
+Overview, or give people on its Deck a crew role), or it has sunk (**Repair**
+it, or **stop sinking**). Boarding such a ship works and warns.
 
 **The mount sheet looks like a plain NPC sheet.**
 The extra Riders, Inventory, and Mount tabs appear alongside standard NPC tabs.

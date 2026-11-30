@@ -102,6 +102,9 @@ export function registerActorTypes() {
     label: "SDE.sheet.boat",
   });
   registerShipCombat();
+  // One ship, one actor: a new boat's tokens are linked, so its token, its sheet and the party's aboard link
+  // are the same ship (the system's _preCreate unlinks every non-Player first). Existing boats are left as they are.
+  Hooks.on("preCreateActor", (doc) => { if (doc.type === BOAT_TYPE) doc.updateSource({ "prototypeToken.actorLink": true }); });
 
   // ── Bastion: a place the party owns, its own model and sheet ───────────────
   registerBastion();

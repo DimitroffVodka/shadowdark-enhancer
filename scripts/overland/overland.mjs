@@ -508,6 +508,16 @@ function hourSeconds() {
   return (d?.secondsPerMinute ?? 60) * (d?.minutesPerHour ?? 60);
 }
 
+/**
+ * Why the ship the day sails on can't move now, as text, or null (#603): it sank, or it has Crew and is short
+ * of 4 trained crew (PGWR p.118). Asked per move, so boarding mid-day, losing crew or sinking all stop sailing.
+ */
+export function shipUnfit() {
+  const boat = _state.day !== null && _state.method === "sailing" ? boatActor(_state.boatUuid) : null;
+  const why = boat ? sailRefusal(boat.system) : null;
+  return why ? t(why, { name: boat.name }) : null;
+}
+
 /** A boat actor by uuid, or null. */
 function boatActor(uuid) {
   try { const a = uuid ? fromUuidSync(uuid) : null; return a?.type === BOAT_TYPE ? a : null; } catch { return null; }
@@ -1137,6 +1147,11 @@ function onPreMoveToken(doc, move, options) {
     return false;
   }
   const priced = priceTravelMove(doc, move.origin, [...move.passed.waypoints, ...move.pending.waypoints]);
+  const unfit = priced && (priced.cost > 0 || priced.blocked) ? shipUnfit() : null;
+  if (unfit) {
+    if (!isAutoMove(options)) ui.notifications?.warn(unfit);
+    return false;
+  }
   const why = priced && moveVerdict(_state, priced);
   if (!why) {
     if (priced) slowWalk(doc, move, options, priced);
@@ -1968,6 +1983,8 @@ export function applyAction(data, user) {
         if (!CrawlState.isOverland) return { ok: false, error: t("SDE.overland.notify.notTravelling") };
         // An encounter still held would be left behind unanswered: press Resume clock first.
         if (_state.pending || _state.encounter) return { ok: false, error: t("SDE.overland.notify.pending") };
+        const unfit = shipUnfit();
+        if (unfit) return { ok: false, error: unfit };
         const doc = _state.tokenUuid ? fromUuidSync(_state.tokenUuid) : null;
         const scene = doc?.parent;
         const goal = { i: Math.trunc(Number(data.i)), j: Math.trunc(Number(data.j)) };

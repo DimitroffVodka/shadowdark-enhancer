@@ -16,7 +16,7 @@ import {
   shipState, repairQuote, presetUpdate, siegeFlag, siegeState, fireRefusal, reloadRefusal, toggleAssembly,
   afterFire, afterReload, damageFormula, moveFeet, hitsTargets, isSiegeAmmo, holdSlots, MAX_SIEGE_WEAPONS, SIEGE_ASSEMBLY_ROUNDS, AMMO_SLOTS, SIEGE_SLOTS,
 } from "./ship-rules.mjs";
-import { currentCombat, shipMoved, shipMoveRefusal, moveShip, beginSinking, advanceSinking } from "./ship-combat.mjs";
+import { currentCombat, shipMoved, shipMoveRefusal, moveShip, beginSinking, advanceSinking, shipInFight } from "./ship-combat.mjs";
 
 const L = (key) => game.i18n.localize(key);
 const F = (key, data) => game.i18n.format(key, data);
@@ -136,6 +136,8 @@ export class BoatSheet extends VehicleSheet {
     context.emptyMounts = context.canMount
       ? Array.from({ length: Math.max(0, MAX_SIEGE_WEAPONS - context.weapons.length) }, (_, i) => i) : [];
     context.inCombat = !!combat;
+    // A ship in this fight counts its sinking down each round; any other keeps the manual Next round.
+    context.sinkingAuto = !!combat && shipInFight(this.document);
     // The ship in the fight (PGWR p.118): Move on the captain's turn, once a round.
     const moveBlocked = combat ? shipMoveRefusal(this.document) : null;
     context.fight = combat ? {
@@ -229,7 +231,8 @@ export class BoatSheet extends VehicleSheet {
   async _onRepairShip() {
     const q = repairQuote(this.document.system);
     if (!q.damage) return;
-    await this.document.update({ "system.hp.value": this.document.system.hp.max });
+    // A repaired hull floats: any sinking or Sunk state ends with it.
+    await this.document.update({ "system.hp.value": this.document.system.hp.max, "system.sinking.active": false, "system.sinking.roundsRemaining": 0 });
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor: this.document }),
       content: `<p><strong>${F("SDE.ship.chat.repaired", { name: esc(this.document.name) })}</strong><br>${F("SDE.ship.chat.repairCost", { hp: q.damage, gp: q.gp })}</p>`,
@@ -312,9 +315,8 @@ export class BoatSheet extends VehicleSheet {
     const modeKey = picked.mode === "advantage" ? "SDE.ship.chat.withAdvantage"
       : picked.mode === "disadvantage" ? "SDE.ship.chat.withDisadvantage" : "";
     // At creatures or another ship (#603 Phase 2): the user's targets, the first one aimed at.
-    // A ship is one actor whatever its token: an unlinked ship token's hits still land on the ship (its sheet, its sinking).
+    // Each target token's own actor: a ship token not linked to its actor is a ship of its own, and sinks as one.
     const targets = [...(game.user.targets ?? [])].map((tok) => tok.actor)
-      .map((a) => (a?.type === `${MODULE_ID}.boat` ? game.actors.get(a.id) ?? a : a))
       .filter((a) => a && a.uuid !== this.document.uuid);
     const acOf = (a) => Number(a.type === `${MODULE_ID}.boat` ? a.system.ac : a.system?.attributes?.ac?.value) || 0;
     const hit = new Set(hitsTargets(attack.total, targets.map(acOf), props.blast));
@@ -358,7 +360,7 @@ export class BoatSheet extends VehicleSheet {
 
   async _onBeginSinking() { await beginSinking(this.document); }
 
-  /** By hand, outside combat (in combat each round counts by itself). */
+  /** By hand, when the ship isn't in a running fight (there each round counts by itself). */
   async _onAdvanceSinking() {
     const sys = this.document.system;
     if (!sys.sinking?.active || !(sys.sinking.roundsRemaining > 0)) return;

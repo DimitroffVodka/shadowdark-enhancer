@@ -69,7 +69,7 @@
           {{#if ship.noRoll}}<p class="ui-muted">{{localize "SDE.ship.zeroHp"}}</p>{{/if}}
           <div class="ui-inline">
             {{#if system.sinking.active}}
-              {{#if inCombat}}<span class="ui-muted">{{localize "SDE.ship.sinkingAuto"}}</span>
+              {{#if sinkingAuto}}<span class="ui-muted">{{localize "SDE.ship.sinkingAuto"}}</span>
               {{else}}<button type="button" class="ui-btn" data-action="advanceSinking"><i class="fa-solid fa-forward-step"></i> {{localize "SDE.boat.nextRound"}}</button>{{/if}}
               <button type="button" class="ui-btn ghost" data-action="stopSinking"><i class="fa-solid fa-life-ring"></i> {{localize "SDE.boat.stopSinking"}}</button>
             {{else}}
