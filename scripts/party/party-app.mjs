@@ -3,7 +3,7 @@ import { CampingApp } from "../camping/camping-app.mjs";
 import { CarousingApp } from "../carousing/carousing-app.mjs";
 import { Party, isParty, isNativeParty, isLegacyParty, registerPartyRosterGuard } from "./party.mjs";
 import { offerParty } from "./party-create-option.mjs";
-import { scopedQuests, boardBoat, disembarkBoat } from "./party-core.mjs";
+import { scopedQuests, boardBoat, disembarkBoat, onBoat } from "./party-core.mjs";
 import { partyMethod } from "../overland/overland-state-core.mjs";
 import { fillFormation, moveToSlot } from "./party-movement-core.mjs";
 import { marchState, marchText, partyTabs, tabRow, resolveTab, sheetView, gemSummary, linkedBastion, lastMonthEntry, roomIcon, lightReadout, rationsCount, torchCount, carriesLight, luckCount, statusBar, COIN_REFUSALS, coinsOf, coinText, poolAfterAdd, planGive, planDivide, purseAfter, spellTiers, whoSelection, whoAfter, ROLL_STATS, ROLL_STAT_LABELS, DEFAULT_DC, defaultSource, downtimeSummary, warbandGroups, inventorySlots } from "./party-sheet-core.mjs";
@@ -46,12 +46,13 @@ function bastionCard(actor) {
 const WARBAND_TYPE = `${MODULE_ID}.warband`;
 /** The Boat actor sub-type (register-actors.mjs BOAT_TYPE), written out for the same reason. */
 const BOAT_TYPE = `${MODULE_ID}.boat`;
-/** The boat the party's characters are all aboard, as overland's Start day reads it (partyMethod), or null. */
-function partyBoat(party) {
+/** Every Boat carrying at least one party character, each marked `sailing` when it is the one overland's Start day sails (partyMethod: all aboard). */
+function partyBoats(party) {
   const members = Party.members(party, { charactersOnly: true });
-  const boats = (game.actors?.contents ?? []).filter((a) => a.type === BOAT_TYPE).map((b) => ({ uuid: b.uuid, name: b.name, aboard: b.system?.occupants ?? [] }));
-  const uuid = partyMethod({ members, boats }).boatUuid;
-  return uuid ? game.actors.find((a) => a.uuid === uuid) ?? null : null;
+  const boats = (game.actors?.contents ?? []).filter((a) => a.type === BOAT_TYPE);
+  const sailing = partyMethod({ members, boats: boats.map((b) => ({ uuid: b.uuid, name: b.name, aboard: b.system?.occupants ?? [] })) }).boatUuid;
+  return boats.map((actor) => ({ actor, aboard: members.filter((u) => onBoat(actor.system, u)).length, total: members.length, sailing: actor.uuid === sailing }))
+    .filter((b) => b.aboard);
 }
 /** Put every party character aboard `boat` (a Boat's Passengers tab), so overland travel reads sailing. */
 async function boardParty(party, boat) {
@@ -126,10 +127,12 @@ export class PartyApp extends HandlebarsApplicationMixin(ApplicationV2) {
       requestRoll: function () { return this._requestRoll(); },
       awardParty: function () { return this._awardParty(); },
       quantity: function (_event, el) { return this._change(async () => { const item = this.actor?.items.get(el.dataset.id); if (!this.actor?.isOwner || !item) return; await item.update({ "system.quantity": Math.max(0, Number(item.system.quantity ?? 1) + Number(el.dataset.delta)) }); }); },
-      disembark: function () {
-        const boat = partyBoat(this.actor);
-        if (!boat?.isOwner || !Party.canManage(this.actor)) return;
-        const next = disembarkBoat(boat.system, Party.members(this.actor, { charactersOnly: true }));
+      disembark: function (_event, el) {
+        // The boat the link names, revalidated now: never another boat found by a fresh lookup.
+        const boat = game.actors?.contents?.find((a) => a.uuid === el?.dataset?.uuid);
+        const members = boat?.type === BOAT_TYPE ? Party.members(this.actor, { charactersOnly: true }) : [];
+        if (!boat?.isOwner || !Party.canManage(this.actor) || !members.some((u) => onBoat(boat.system, u))) return void this.render();
+        const next = disembarkBoat(boat.system, members);
         return this._change(() => boat.update({ "system.occupants": next.occupants, "system.roles": next.roles }));
       },
       editDescription: function () { if (this.actor?.isOwner) { this.editingDescription = true; this.render(); } },
@@ -432,9 +435,9 @@ export class PartyApp extends HandlebarsApplicationMixin(ApplicationV2) {
         pcs: pcs.map(m => ({ uuid: m.uuid, name: m.name, checked: who.uuids.includes(m.uuid) })) } : null;
       const downtime = tab === "downtime" ? await this._downtime(rows) : null, warbandGroupsList = tab === "warbands" ? await this._warbands(rows) : [];
       const mountGear = visible.filter((m) => m.isMount && m.gear).map((m) => ({ uuid: m.uuid, name: m.name, img: m.img, riderLabel: m.riderLabel, gear: m.gear }));
-      const missing = members.filter((m) => m.missing), boatActor = partyBoat(this.actor);
-      const boat = boatActor ? { name: boatActor.name, canDisembark: canEdit && boatActor.isOwner } : null;
-      return { ...base, boat, gmBar, downtime, warbandGroups: warbandGroupsList, mountGear, missingCount: view.isGM ? missing.length : 0, stash, actor: this.actor, canEdit, owner: canEdit, players, members, memberCount: visible.length, coins, coinList, gems: gemBag.rows, gemTotal: gemBag.total, descriptionHTML, description, editingDescription: !!this.editingDescription,
+      const missing = members.filter((m) => m.missing);
+      const boats = partyBoats(this.actor).map((b) => ({ uuid: b.actor.uuid, name: b.actor.name, sailing: b.sailing, aboard: b.aboard, total: b.total, canDisembark: canEdit && b.actor.isOwner }));
+      return { ...base, boats, gmBar, downtime, warbandGroups: warbandGroupsList, mountGear, missingCount: view.isGM ? missing.length : 0, stash, actor: this.actor, canEdit, owner: canEdit, players, members, memberCount: visible.length, coins, coinList, gems: gemBag.rows, gemTotal: gemBag.total, descriptionHTML, description, editingDescription: !!this.editingDescription,
         activityHTML, questHTML,
         inventorySlots: { used: slotsUsed, max: slotsMax, over: slotsUsed > slotsMax }, coinSlots: Math.floor(["gp", "sp", "cp"].reduce((n, key) => n + coinList.find(c => c.key === key).value, 0) / 100),
         receivers: players.filter(m => !m.missing).map(m => ({ uuid: m.uuid, name: m.name })),

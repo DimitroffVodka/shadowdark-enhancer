@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Put the party aboard a boat from the party sheet.** Drop a Boat actor on the Members tab and every character goes aboard as a passenger, so the next overland Start day sails at the boat's speed. The tab shows the boat they are on, with a Disembark link that takes them off it and out of its crew roles. (#604)
+
 ## [0.26.0] — 2026-11-28
 
 ### Added

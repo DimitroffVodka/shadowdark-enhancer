@@ -82,6 +82,21 @@ Legacy flagged NPC Parties adopt in place: UUID, ownership, items and foreign
 flags stay intact. Extras `type: Party` documents are not converted. Native
 values win conflicts; repeated adoption does not overwrite edited values.
 
+### Putting the party aboard a boat
+
+Drop a Boat actor on the Members tab to put every character in the party
+aboard it: each one is added to the boat's passengers, nobody twice, and
+anyone already aboard stays. The boat does not join the roster. Once every
+character is aboard, the Members tab reads "Aboard *boat*: overland travel
+sails", and the next Start day sails at the boat's speed instead of walking.
+A day already in progress keeps the method it started with.
+
+While only some of the characters are on a boat, the tab says how many, and
+travel does not sail. Each boat carrying a party character has its own
+**Disembark** link, which takes the party's characters off that boat and out
+of any crew role they held on it; other passengers stay. Boarding and
+Disembark need OWNER on the boat.
+
 ## Party token
 
 The Party's token stands for the whole group on a scene. It is the token that

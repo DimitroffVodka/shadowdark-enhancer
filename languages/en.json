@@ -7219,6 +7219,7 @@
   "SDE.party.boat.dropHint": "Drop a Boat actor here to put every character aboard; overland travel then sails.",
   "SDE.party.boat.noCharacters": "The party has no characters to put aboard.",
   "SDE.party.boat.notOwner": "You must own {boat} to put the party aboard.",
+  "SDE.party.boat.partlyAboard": "{count} of {total} characters aboard {boat}: overland travel sails only when all are.",
   "SDE.settings.partyMenu.name": "Party",
   "SDE.settings.partyMenu.hint": "How the party's shared inventory gets its slots, and who pays for them.",
   "SDE.settings.partyMenu.label": "Configure",

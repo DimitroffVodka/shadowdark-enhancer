@@ -839,3 +839,33 @@ test("Dragging ordinary gear onto the party works without Shadowdark Extras, whe
   await sheet._onDropItem({ ctrlKey: false }, rope);
   assert.deepEqual(removed, ["r"], "the rope leaves the character");
 });
+test("Disembark acts on the boat its link names, and stays offered while any character is still aboard", async () => {
+  const pcs = ["ada", "ben", "cy"].map((id) => Object.assign(actor(id, "Player"), { system: { isPC: true } }));
+  const boat = (id, occupants, roles = []) => Object.assign(actor(id, `${MOD}.boat`), { isOwner: true, system: { occupants, roles },
+    update: async (data) => { boat.writes.push([id, data]); } });
+  boat.writes = [];
+  const p = actor("p", "NPC", { [MOD]: { party: true, partyData: { version: 1, members: pcs.slice(0, 2).map((a) => a.uuid) } } });
+  // Another boat earlier in collection order carries the same two characters: the click must not land on it.
+  const other = boat("other", ["Actor.ada", "Actor.ben"], [{ uuid: "Actor.ada", role: "captain" }]);
+  const gull = boat("gull", ["Actor.crew", "Actor.ada", "Actor.ben"]);
+  world([p, ...pcs, other, gull], true);
+  const app = new PartyApp(p);
+  app.render = () => {};
+  await PartyApp.DEFAULT_OPTIONS.actions.disembark.call(app, null, { dataset: { uuid: gull.uuid } });
+  assert.deepEqual(boat.writes, [["gull", { "system.occupants": ["Actor.crew"], "system.roles": [] }]], "only the named boat changes");
+  // Cy joins the roster while Ada and Ben are still on the other boat: not sailing, but Disembark is still offered and works.
+  boat.writes = [];
+  p.flags[MOD].partyData.members.push("Actor.cy");
+  const context = await app._prepareContext();
+  const shown = context.boats.find((b) => b.uuid === other.uuid);
+  assert.deepEqual([shown.sailing, shown.aboard, shown.total, shown.canDisembark], [false, 2, 3, true]);
+  await PartyApp.DEFAULT_OPTIONS.actions.disembark.call(app, null, { dataset: { uuid: other.uuid } });
+  assert.deepEqual(boat.writes, [["other", { "system.occupants": [], "system.roles": [] }]]);
+  // A link to a boat nobody in the party is on, or to a non-boat, writes nothing.
+  boat.writes = [];
+  await PartyApp.DEFAULT_OPTIONS.actions.disembark.call(app, null, { dataset: { uuid: "Actor.ghost" } });
+  await PartyApp.DEFAULT_OPTIONS.actions.disembark.call(app, null, { dataset: { uuid: p.uuid } });
+  assert.deepEqual(boat.writes, []);
+  const template = await readFile(new URL("../templates/party/party.hbs", import.meta.url), "utf8");
+  assert.ok(template.includes('data-action="disembark" data-uuid="{{uuid}}"'));
+});
