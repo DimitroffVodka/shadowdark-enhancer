@@ -4,11 +4,18 @@
 
 ### Added
 
+- **The party boards a ship.** On the party sheet's Members tab, drop a Boat actor or press **Board** beside a ship within one hex of the party token; any ship works, the party's own or someone else's. Aboard, the party token wears the ship, the ship's own token is hidden, and overland travel sails at once, even mid-day: hexes already spent stay spent and the day's budget becomes the ship's speed. A ship sails only where the Rules Data terrain table gives a With boat cost, so arctic sea, lake and ocean are open at 1 a hex (GMWR p.41) and land bounces until the party disembarks. **Disembark** puts the ship's token back on the party's hex. Travel counts only the party sheet's characters, whoever else is aboard. (#602)
+- **Encounters on deck.** A water encounter while aboard uses the ship's deck by its boat type (PGWR p.118: Raft, Canoe and Rowboat a rowboat; Longboat a longship; Sailboat, Sloop, Junk and Galleon a galleon), and the NPCs in the ship's Passengers stand on deck as friendly tokens. (#602)
 - **A ship sheet that plays.** Pick a boat type and the sheet fills cost, speed, AC, HP, gear slots and properties from your imported Player's Guide boats. The header shows the hull's state (Afloat, Damaged, Sinking with rounds left, Sunk), speed in hexes a day and feet a round, passengers against capacity and crew against required. Repair restores the hull and posts the cost, 1 gp per HP over a week. (#603)
 - **Siege weapons by the book.** Up to two mounts, only on a boat with the Weapons property, and trebuchets only on a galleon. Each weapon is assembled (10 rounds in combat), loaded and given an operator; Fire posts the attack and damage in one card, with Exploding rolled out and Blast noted, and spends the ammunition. Reload takes the operator's turn. Weapons mounted before this keep working. (#603)
 
+### Changed
+
+- **Sailing comes from boarding, not from the boat's Passengers list.** Start day no longer reads sailing from every member being in one boat's Passengers, and its dialog no longer picks a boat; a party sails when it has boarded a ship. Start travel with only a ship's token selected is refused with a note to board it from the party sheet. Macros: `rules.terrainCost` gains `sailing`, `overland.startDay` ignores `boatUuid` (API 1.38.0). (#602)
+
 ### Fixed
 
+- **A bounce says why.** Moving onto ground that's closed in any weather no longer blames today's storm: water on foot says the party needs a ship, land under sail says to disembark, and lava says it's impassable. (#602)
 - **Dropping on a boat or mount sheet no longer counts twice.** Cargo dropped on the sheet was added twice, and a weapon could be mounted past the limit.
 
 ## [0.26.0] — 2026-11-28

@@ -3,7 +3,7 @@ import { CampingApp } from "../camping/camping-app.mjs";
 import { CarousingApp } from "../carousing/carousing-app.mjs";
 import { Party, isParty, isNativeParty, isLegacyParty, registerPartyRosterGuard } from "./party.mjs";
 import { offerParty } from "./party-create-option.mjs";
-import { scopedQuests } from "./party-core.mjs";
+import { scopedQuests, ABOARD_FLAG, mayBoard } from "./party-core.mjs";
 import { fillFormation, moveToSlot } from "./party-movement-core.mjs";
 import { marchState, marchText, partyTabs, tabRow, resolveTab, sheetView, gemSummary, linkedBastion, lastMonthEntry, roomIcon, lightReadout, rationsCount, torchCount, carriesLight, luckCount, statusBar, COIN_REFUSALS, coinsOf, coinText, poolAfterAdd, planGive, planDivide, purseAfter, spellTiers, whoSelection, whoAfter, ROLL_STATS, ROLL_STAT_LABELS, DEFAULT_DC, defaultSource, downtimeSummary, warbandGroups, inventorySlots } from "./party-sheet-core.mjs";
 import { registerPartyTokenArt } from "./party-token.mjs";
@@ -43,6 +43,28 @@ function bastionCard(actor) {
 }
 /** The Warband actor sub-type (register-actors.mjs WARBAND_TYPE, written out here so this sheet need not load the actor registry). */
 const WARBAND_TYPE = `${MODULE_ID}.warband`;
+/** The Boat actor sub-type (register-actors.mjs BOAT_TYPE), written out for the same reason. */
+const BOAT_TYPE = `${MODULE_ID}.boat`;
+/** The ship the party is aboard (#602, its own flag), or null. */
+const partyBoat = (party) => {
+  const uuid = party?.getFlag?.(MODULE_ID, ABOARD_FLAG);
+  return uuid ? game.actors.find((a) => a.uuid === uuid && a.type === BOAT_TYPE) ?? null : null;
+};
+/** The ships whose token is within one hex of the party's on the viewed scene: the sheet's Board buttons. */
+function shipsNear(party) {
+  const scene = globalThis.canvas?.scene, grid = scene?.grid;
+  if (!scene || !grid) return [];
+  const cells = (id) => scene.tokens.filter((tok) => tok.actorId === id && !tok.hidden).map((tok) => grid.getOffset(tok.getCenterPoint()));
+  const near = (a, b) => (a.i === b.i && a.j === b.j) || grid.testAdjacency(a, b), at = cells(party.id);
+  if (!at.length) return [];
+  return game.actors.filter((a) => a.type === BOAT_TYPE).map((b) => ({ uuid: b.uuid, name: b.name, ship: cells(b.id) }))
+    .filter((b) => b.ship.length && mayBoard({ party: at, ship: b.ship, near })).map(({ uuid, name }) => ({ uuid, name }));
+}
+/** Board or disembark through Overland's active GM (#602), who also moves the ship's token; a refusal is said. */
+async function shipAction(run) {
+  const reply = await run(await import("../overland/overland.mjs"));
+  if (!reply?.ok && reply?.error) ui.notifications?.warn(reply.error);
+}
 /** The Downtime window's change hook (downtime-session.mjs HOOK_CHANGED), named here so the sheet need not load the session to listen. */
 const DOWNTIME_CHANGED = "sde.downtimeSessionChanged";
 // Localized coin labels come from the system's own keys; the sheet draws literal text otherwise.
@@ -109,6 +131,8 @@ export class PartyApp extends HandlebarsApplicationMixin(ApplicationV2) {
       requestRoll: function () { return this._requestRoll(); },
       awardParty: function () { return this._awardParty(); },
       quantity: function (_event, el) { return this._change(async () => { const item = this.actor?.items.get(el.dataset.id); if (!this.actor?.isOwner || !item) return; await item.update({ "system.quantity": Math.max(0, Number(item.system.quantity ?? 1) + Number(el.dataset.delta)) }); }); },
+      board: function (_event, el) { return this._change(() => shipAction((o) => o.boardShip(this.actor, el.dataset.uuid))); },
+      disembark: function () { return this._change(() => shipAction((o) => o.disembarkShip(this.actor))); },
       editDescription: function () { if (this.actor?.isOwner) { this.editingDescription = true; this.render(); } },
       cancelDescription: function () { this.editingDescription = false; this.render(); },
       saveDescription: function () { if (!this.actor?.isOwner) return; const content = this.element.querySelector("[data-party-description]")?.value; if (typeof content !== "string") return; return this._change(async () => { await replaceModuleFlag(this.actor, "partyDescription", content); this.editingDescription = false; }); },
@@ -409,8 +433,9 @@ export class PartyApp extends HandlebarsApplicationMixin(ApplicationV2) {
         pcs: pcs.map(m => ({ uuid: m.uuid, name: m.name, checked: who.uuids.includes(m.uuid) })) } : null;
       const downtime = tab === "downtime" ? await this._downtime(rows) : null, warbandGroupsList = tab === "warbands" ? await this._warbands(rows) : [];
       const mountGear = visible.filter((m) => m.isMount && m.gear).map((m) => ({ uuid: m.uuid, name: m.name, img: m.img, riderLabel: m.riderLabel, gear: m.gear }));
-      const missing = members.filter((m) => m.missing);
-      return { ...base, gmBar, downtime, warbandGroups: warbandGroupsList, mountGear, missingCount: view.isGM ? missing.length : 0, stash, actor: this.actor, canEdit, owner: canEdit, players, members, memberCount: visible.length, coins, coinList, gems: gemBag.rows, gemTotal: gemBag.total, descriptionHTML, description, editingDescription: !!this.editingDescription,
+      const missing = members.filter((m) => m.missing), boatActor = partyBoat(this.actor);
+      const boat = boatActor ? { name: boatActor.name, canDisembark: canEdit } : null, nearShips = !boatActor && canEdit ? shipsNear(this.actor) : [];
+      return { ...base, boat, nearShips, gmBar, downtime, warbandGroups: warbandGroupsList, mountGear, missingCount: view.isGM ? missing.length : 0, stash, actor: this.actor, canEdit, owner: canEdit, players, members, memberCount: visible.length, coins, coinList, gems: gemBag.rows, gemTotal: gemBag.total, descriptionHTML, description, editingDescription: !!this.editingDescription,
         activityHTML, questHTML,
         inventorySlots: { used: slotsUsed, max: slotsMax, over: slotsUsed > slotsMax }, coinSlots: Math.floor(["gp", "sp", "cp"].reduce((n, key) => n + coinList.find(c => c.key === key).value, 0) / 100),
         receivers: players.filter(m => !m.missing).map(m => ({ uuid: m.uuid, name: m.name })),
@@ -482,7 +507,12 @@ export class PartyApp extends HandlebarsApplicationMixin(ApplicationV2) {
       target.addEventListener("drop", event => {
         if (!dropZone(event)) return;
         event.preventDefault();
-        try { const data = JSON.parse(event.dataTransfer.getData("text/plain")); if (data.type === "Actor" && data.uuid) void this._change(() => Party.add(this.actor, data.uuid)); } catch { /* Ignore non-document drags. */ }
+        let data;
+        try { data = JSON.parse(event.dataTransfer.getData("text/plain")); } catch { return; /* Ignore non-document drags. */ }
+        if (data?.type !== "Actor" || !data.uuid) return;
+        // A Boat is not a member: dropping one boards it (#602).
+        const boat = globalThis.fromUuidSync?.(data.uuid);
+        void this._change(() => (boat?.type === BOAT_TYPE ? shipAction((o) => o.boardShip(this.actor, data.uuid)) : Party.add(this.actor, data.uuid)));
       });
     }
     this.element.querySelector("[data-party-choice]")?.addEventListener("change", (event) => { this.actor = Party.get(event.target.value); Party.select(this.actor); this.render(); });

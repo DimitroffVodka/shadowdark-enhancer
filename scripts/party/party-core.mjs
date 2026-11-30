@@ -30,3 +30,13 @@ export function scopedQuests(quests, partyUuid, members) {
     seen.add(q.uuid); return true;
   });
 }
+/** The party actor's flag naming the Boat actor it is aboard (#602): the link lives on the party, not on the ship. */
+export const ABOARD_FLAG = "aboard";
+/** The ship tokens Board hid (token uuids), so Disembark brings back exactly those, on whatever scene they are. */
+export const ABOARD_HIDDEN_FLAG = "aboardHidden";
+/**
+ * May a party board a ship here (#602)? A ship with no token on this scene can be boarded anywhere; one with a
+ * token only from within one hex of it. `near(a, b)`: the same hex or the next one.
+ * @param {{party:object[], ship:object[], near:(a:object, b:object) => boolean}} cells  grid offsets of their tokens
+ */
+export const mayBoard = ({ party = [], ship = [], near }) => !ship.length || party.some((p) => ship.some((s) => near(p, s)));

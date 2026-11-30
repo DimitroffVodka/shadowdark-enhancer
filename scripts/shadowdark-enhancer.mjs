@@ -168,7 +168,7 @@ const STYLESHEET_REV = "932fd2388061";
 // stale); module.json carries the same hash and is fetched fresh at runtime. A
 // mismatch is a stale cache by construction — it cannot be anything else. Both
 // stamps are written by `npm run inventory` and gated by `inventory:check`.
-const BUILD_REV = "40d896bbe8e7";
+const BUILD_REV = "ec0a7ec867fe";
 
 /**
  * Tell the user when their browser is running an old build of this module, and
@@ -576,7 +576,9 @@ Hooks.once("init", () => {
     // 1.35.0 — additive: the automatic journey's saved destination (overland.autoGoal) and Travel > Resume auto.
     // 1.36.0 — additive: overland.travelBlocked, why the party cannot enter a destination today.
     // 1.37.0 — additive: rumors.tell and rumors.pick, and give's announce (#598).
-    apiVersion: "1.37.0",
+    // 1.38.0 — additive: rules.terrainCost({ sailing }); overland.partyMethod reads the party's aboard
+    //   link and startDay sails only aboard, ignoring boatUuid (#602).
+    apiVersion: "1.38.0",
     // The one travel state per world (scripts/overland/overland.mjs): a copy
     // with hexes left, climate, storm, harshness and night derived; whether
     // travel is on; today's weather roll, the travel day's start, Continue

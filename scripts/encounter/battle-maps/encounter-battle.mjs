@@ -38,8 +38,9 @@ import { L } from "../../shared/i18n.mjs";
 import { replaceModuleFlag } from "../../shared/module-flags.mjs";
 import { tokenSourceFor, worldActorFor } from "../../shared/token-placement.mjs";
 import { Party, isLegacyParty, isNativeParty } from "../../party/party.mjs";
+import { ABOARD_FLAG } from "../../party/party-core.mjs";
 import { makeQueue } from "../../quests/quest-core.mjs";
-import { BATTLE_STATUS, FLAGS, GRID_PX, SETTINGS } from "./constants.mjs";
+import { BATTLE_STATUS, FLAGS, GRID_PX, SETTINGS, WATER_TERRAINS } from "./constants.mjs";
 import {
   battleTokens, centralZone, dealPictures, foePlan, layoutMixed, newBattleRecord, numberedNames, rectOf, resolveVariant,
   tokensToRemove, variantName,
@@ -79,9 +80,16 @@ function battleParty(travelling) {
   return Party.selected();
 }
 
+/** The ship the battle's party is aboard (#602, the party's own flag), or null. */
+function loadShip({ travelling = false } = {}) {
+  const uuid = battleParty(travelling)?.flags?.[MODULE_ID]?.[ABOARD_FLAG];
+  return uuid ? game.actors.contents.find((a) => a.uuid === uuid) ?? null : null;
+}
+
 /**
  * The battle's party's characters, each with the token source to place. Linked, as a deployed party is
  * (party-movement): damage taken in the fight has to land on the character, not on a copy that goes away.
+ * Aboard a ship (#602), the NPC actors in its Passengers tab come after them, friendly: the others aboard.
  * Nothing is invented when there is no party: an empty list, and the GM drags the characters in.
  */
 async function loadParty({ travelling = false } = {}) {
@@ -94,6 +102,10 @@ async function loadParty({ travelling = false } = {}) {
     const actor = game.actors.contents.find((a) => a.uuid === uuid);
     if (actor) out.push({ actor, source: await tokenSourceFor(actor), link: true });
   }
+  for (const uuid of loadShip({ travelling })?.system?.occupants ?? []) {
+    const actor = game.actors.contents.find((a) => a.uuid === uuid);
+    if (actor?.type === "NPC" && !uuids.includes(uuid)) out.push({ actor, source: await tokenSourceFor(actor), friendly: true });
+  }
   return out;
 }
 
@@ -105,6 +117,7 @@ export const _deps = {
   stage: () => import("../../stage/stage.mjs"),
   foe: loadFoe,
   party: loadParty,
+  ship: loadShip,
 };
 
 /** Setting, or `fallback` when it is not registered (the world has not been given the setting yet). */
@@ -243,16 +256,18 @@ async function stopReadout(sceneId) {
  * already holds a battle must be refused before either. Null, with the GM told why, when there is nothing to choose.
  * @returns {Promise<{scene:Scene|null, map:object|null, camp:boolean, night:boolean}|null>}
  */
-async function choose({ mapId, sceneId, terrain, night, camping }) {
+async function choose({ mapId, sceneId, terrain, night, camping, deck = null }) {
   if (sceneId) {
     const scene = game.scenes.get(sceneId);
     if (!scene) { notify("warn", "SDE.encounterMaps.notify.unknownScene"); return null; }
     return { scene, map: null, camp: false, night: false };
   }
   const library = await _deps.maps();
+  // Aboard a ship on the water (#602), the ship's deck on the hex's water; the GM's own pick still wins.
+  const aboard = !mapId && deck && WATER_TERRAINS.includes(terrain) ? library.deckMap(deck, terrain) : null;
   const base = mapId
     ? library.getEncounterMap(mapId)
-    : library.resolveDefaultMap(terrain, library.normalizePrefs(setting(SETTINGS.prefs, {})));
+    : aboard ?? library.resolveDefaultMap(terrain, library.normalizePrefs(setting(SETTINGS.prefs, {})));
   if (!base) {
     if (mapId) notify("warn", "SDE.encounterMaps.notify.unknownMap", { id: mapId });
     else notify("warn", "SDE.encounterMaps.notify.noMap");
@@ -353,7 +368,7 @@ export { canvasSpot as _canvasSpot };   // for the tests: the one place a layout
  * the level id (a level of the hex scene, which this scene has no such level for) and the shape (a hex grid makes
  * every token an ellipse). Both are set for this scene.
  */
-function tokenData({ source, actor, link = false }, spot, { scene, battleId, name = null, art = null }) {
+function tokenData({ source, actor, link = false, friendly = false }, spot, { scene, battleId, name = null, art = null }) {
   const data = structuredClone(source);
   delete data._id;
   data.actorId = actor.id;
@@ -362,6 +377,7 @@ function tokenData({ source, actor, link = false }, spot, { scene, battleId, nam
   if (name) data.name = name;
   if (art) data.texture = { ...data.texture, src: art };
   if (link) data.actorLink = true;
+  if (friendly) data.disposition = CONST.TOKEN_DISPOSITIONS?.FRIENDLY ?? 1;
   if (!scene.grid?.isHexagonal && data.shape === CONST.TOKEN_SHAPES.ELLIPSE_1) data.shape = CONST.TOKEN_SHAPES.RECTANGLE_1;
   data.flags = { ...data.flags, [MODULE_ID]: { ...data.flags?.[MODULE_ID], [FLAGS.token]: battleId } };
   return data;
@@ -477,7 +493,8 @@ async function setUpBattle({
 } = {}) {
   if (!gmOnly()) return null;
   return guarded(async () => {
-    const choice = await choose({ mapId, sceneId, terrain, ...resolveVariant({ variant, night, camping }) });
+    const deck = (await _deps.maps()).deckFor?.((await _deps.ship({ travelling }))?.system?.boatType) ?? null;
+    const choice = await choose({ mapId, sceneId, terrain, deck, ...resolveVariant({ variant, night, camping }) });
     if (!choice) return null;
 
     // One battle per scene. Asked before the scene is made or its light is touched, so a battle in progress is left
@@ -590,7 +607,8 @@ async function changeBattleMap(battleId, { mapId = null, sceneId = null, variant
     // too, but as the battle's own tokens on the new one: the old scene's stay where they are. A character who already
     // has a token on the new scene is not given a second.
     const owned = battleTokens(battle, from.tokens.contents);
-    const isPc = (t) => t.actor?.type === "Player";
+    // The ship's passengers (#602) are friendly and go with the party.
+    const isPc = (t) => t.actor?.type === "Player" || t.disposition === (CONST.TOKEN_DISPOSITIONS?.FRIENDLY ?? 1);
     const foes = owned.filter((t) => !isPc(t));
     const pcs = [];
     const present = [];

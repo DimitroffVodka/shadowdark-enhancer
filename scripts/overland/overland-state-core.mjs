@@ -326,15 +326,17 @@ export function passChecks(state, at) {
 /**
  * Which token travels (decided, Q5; #257): the party token when exactly one
  * is on the scene; otherwise the one non-player token the GM has selected. A
- * player's own token never travels ("player"); with no party token and nothing
- * selected, "none": the party is put on the map.
- * @param {{partyTokens:string[], controlled:string[], players?:string[]}} tokens  token uuids
- * @returns {{uuid:string|null, reason:"party"|"selected"|"player"|"none"|"pick"}}
+ * player's own token never travels ("player"), nor a Boat's ("ship": the party boards it); with no party
+ * token and nothing selected, "none": the party is put on the map.
+ * @param {{partyTokens:string[], controlled:string[], players?:string[], ships?:string[]}} tokens  token uuids
+ * @returns {{uuid:string|null, reason:"party"|"selected"|"player"|"ship"|"none"|"pick"}}
  */
-export function pickTravelToken({ partyTokens = [], controlled = [], players = [] } = {}) {
+export function pickTravelToken({ partyTokens = [], controlled = [], players = [], ships = [] } = {}) {
   if (partyTokens.length === 1) return { uuid: partyTokens[0], reason: "party" };
   // A player's own token never travels on a hex map (#257): the party does.
   const others = controlled.filter((uuid) => !players.includes(uuid));
+  // A ship travels only with a party aboard (#602): the party token carries it, never the ship's own token.
+  if (others.length === 1 && ships.includes(others[0])) return { uuid: null, reason: "ship" };
   if (others.length === 1) return { uuid: others[0], reason: "selected" };
   if (controlled.length && !others.length) return { uuid: null, reason: "player" };
   // Nothing to go on: no party token and nothing selected. The party comes onto the map.
@@ -426,6 +428,8 @@ export function harshToday(climate, stormy) {
 export function hexCost(terrainCost, hex, { from = null, stormy = false, harsh = false, boat = false, atMost = null } = {}) {
   if (stormy && harsh) return Infinity;
   if (!hex?.terrain) return 1;
+  // Sailing (#602): the terrain's With boat cost, and land with none is closed. No road, and no lava location's cap.
+  if (boat) return terrainCost(hex.terrain, { sailing: true, weather: stormy ? "stormy" : "", harsh: !!harsh });
   const onPath = (h) => (h?.features ?? []).includes("path");
   if (onPath(hex) && onPath(from)) return 1;
   const cost = terrainCost(hex.terrain, { boat, weather: stormy ? "stormy" : "", harsh: !!harsh });
@@ -455,21 +459,49 @@ export function setPace(state, pace) {
 }
 
 /**
- * The day's travel method, read from the party, never asked (#257, the Method
- * step): sailing when every member is aboard one boat; mounted when every
- * member rides a mount; else walking. Every mount carrying a member eats at camp.
- * @param {{members:string[], mounts?:Array<{name:string, riders:string[]}>, boats?:Array<{uuid:string, name:string, aboard:string[]}>}} party
- *   members, riders and those aboard as actor uuids
+ * The travel method, read from the party, never asked (#257, the Method
+ * step): sailing whenever the party is aboard a ship (#602: the party's own
+ * link, whoever else is on the ship); mounted when every member rides a mount;
+ * else walking. Every mount carrying a member eats at camp.
+ * @param {{members:string[], mounts?:Array<{name:string, riders:string[]}>, boatUuid?:string|null}} party
+ *   members and riders as actor uuids; boatUuid, the ship the party is aboard
  * @returns {{method:string, boatUuid:string|null, mounts:number, ride:Object<string,string>}}  ride: member uuid → mount name
  */
-export function partyMethod({ members, mounts = [], boats = [] }) {
+export function partyMethod({ members, mounts = [], boatUuid = null }) {
   const ride = {};
   for (const m of mounts) for (const r of m.riders) if (members.includes(r) && !ride[r]) ride[r] = m.name;
   const carrying = mounts.filter((m) => m.riders.some((r) => members.includes(r))).length;
-  const boat = members.length ? boats.find((b) => members.every((m) => b.aboard.includes(m))) : null;
-  if (boat) return { method: "sailing", boatUuid: boat.uuid, mounts: carrying, ride };
+  if (boatUuid) return { method: "sailing", boatUuid, mounts: carrying, ride };
   const mounted = members.length > 0 && members.every((m) => ride[m]);
   return { method: mounted ? "mounted" : "walking", boatUuid: null, mounts: carrying, ride };
+}
+
+/**
+ * The party boarded or left a ship (#602): the method changes now, not at the next dawn. With a day open,
+ * the hexes spent stay spent and the day's budget and clock rate become the new method's (`base`, pushed
+ * if the day is). With no `base` (nothing says how far that method goes) the day keeps its budget.
+ * @param {{method:string, boatUuid?:string|null, base:number, hourSeconds?:number}} to
+ */
+export function switchMethod(state, { method, boatUuid = null, base, hourSeconds = 3600 }) {
+  const open = state.day !== null && base > 0;
+  const next = normalizeOverlandState({
+    ...state, method, boatUuid: method === "sailing" ? boatUuid : null,
+    ...(open ? { base, budget: dayBudget(base, state.pushed), pointSeconds: pointSeconds(base, hourSeconds) } : {}),
+  });
+  return { state: next, changed: JSON.stringify(next) !== JSON.stringify(state) };
+}
+
+/**
+ * Why a hex closed to the move is closed (#602), for its message. `open(boat)`: can it be entered in calm weather,
+ * by ship (true) or on foot (false)? Open as the party travels: today's storm. Open on foot only: land under sail.
+ * Open by ship only: water on foot. Neither: ground nobody crosses (lava).
+ * @returns {"storm"|"land"|"water"|"ground"}
+ */
+export function bounceReason(sailing, open) {
+  if (open(sailing)) return "storm";
+  if (sailing && open(false)) return "land";
+  if (!sailing && open(true)) return "water";
+  return "ground";
 }
 
 /** The day's points: the base, or half as many again rounded down when pushed. */

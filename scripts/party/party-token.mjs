@@ -8,6 +8,7 @@ import { isActiveGM } from "../shared/gm-relay.mjs";
 import {
   EMBLEM_FLAG, emblemOf, emblemIconPath, emblemStandardName, emblemStandardSvg, emblemTokenName, emblemTokenSvg,
 } from "./party-emblem-core.mjs";
+import { ABOARD_FLAG } from "./party-core.mjs";
 
 /** How each picture of an emblem is made: the actor's portrait tile, and the marker it stands on the map. */
 const ART = {
@@ -71,6 +72,8 @@ export async function syncPartyTokenArt(actor) {
   if (img && actor.img !== img) patch.img = img;
   if (actor.prototypeToken?.texture?.src !== standard) patch["prototypeToken.texture.src"] = standard;
   if (Object.keys(patch).length) await actor.update(patch);
+  // Aboard a ship (#602) the scene tokens wear the ship's art until Disembark (wearPartyHex).
+  if (actor.flags?.[MODULE_ID]?.[ABOARD_FLAG]) return;
   for (const scene of game.scenes ?? []) {
     const ids = scene.tokens.filter((t) => t.actorId === actor.id && t.texture.src !== standard).map((t) => ({ _id: t.id, "texture.src": standard }));
     if (ids.length) await scene.updateEmbeddedDocuments("Token", ids);
