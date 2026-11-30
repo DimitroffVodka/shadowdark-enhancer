@@ -101,7 +101,7 @@ export async function advanceSinking(boat, mark = null) {
  * party aboard (#602) has a member fighting.
  */
 function boatsInFight(combat) {
-  const fighting = new Set(combat.combatants.flatMap((c) => [c.actor?.uuid, c.actorId ? `Actor.${c.actorId}` : null]).filter(Boolean));
+  const fighting = new Set(combat.combatants.contents.flatMap((c) => [c.actor?.uuid, c.actorId ? `Actor.${c.actorId}` : null]).filter(Boolean));
   const viaParty = new Set(Party.list()
     .filter((p) => Party.members(p).some((u) => fighting.has(u)))
     .map((p) => p.getFlag(MODULE_ID, ABOARD_FLAG)).filter(Boolean));

@@ -20,6 +20,7 @@
 ### Fixed
 
 - **A bounce says why.** Moving onto ground that's closed in any weather no longer blames today's storm: water on foot says the party needs a ship, land under sail says to disembark, and lava says it's impassable. (#602)
+- **The ship sheet shows one tab at a time again.** Its stylesheet had dropped out of the module's list in a merge, so every tab showed at once, stacked.
 - **Dropping on a boat or mount sheet no longer counts twice.** Cargo dropped on the sheet was added twice, and a weapon could be mounted past the limit.
 
 ## [0.26.0] — 2026-11-28

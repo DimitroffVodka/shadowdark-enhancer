@@ -1,7 +1,7 @@
 # Shadowdark Enhancer — File Inventory
 
 <!-- inventory:stats:start -->
-2286 tracked files · ~286,700 lines of code/markup across scripts+templates+styles+test.
+2287 tracked files · ~286,800 lines of code/markup across scripts+templates+styles+test.
 `v0.26.0` in both `module.json` and `package.json`.
 <!-- inventory:stats:end -->
 **Layout reflects the 2026-07-21 feature-folder reorganization (v0.11.0 cycle).**
@@ -494,7 +494,7 @@
 |---|---:|---|
 | `register-actors.mjs` | 116 | Registers `shadowdark-enhancer.mount` / `.warband` / `.boat` (models + sheets, in `i18nInit`): the warband's NpcSD subclass with fixed HP, its linked-token and commander-cleared create hook, and Make a Warband. |
 | `boat-data-model.mjs` | 115 | Boat data model — WR vessel rules. |
-| `boat-sheet.mjs` | 428 | Ship sheet: type picker, hull, Deck / Weapons / Hold / Notes, siege Fire / Reload / Assemble, repairs; in combat the In the fight card (Move) and Fire at the user's targets, damage applied to a hit ship or creature. |
+| `boat-sheet.mjs` | 431 | Ship sheet: type picker, hull, Deck / Weapons / Hold / Notes, siege Fire / Reload / Assemble, repairs; in combat the In the fight card (Move) and Fire at the user's targets, damage applied to a hit ship or creature. |
 | `ship-rules.mjs` | 305 | Pure ship rules (PGWR pp.118-119): state, repairs, type presets, mount limits, siege weapon state; in the fight (#603 Phase 2) the captain's turn, Move and the moved-this-round Fire lockout, who a siege shot hits, the sinking countdown, the Crew sail check and the Unseaworthy storm roll. |
 | `ship-combat.mjs` | 144 | The ship in the fight (#603 Phase 2), Foundry glue for ship-rules.mjs: Move on the captain's turn (flag shipMoved), the captain's-turn chat line, and sinking that runs itself on the active GM (0 HP rolls 1d4, each combat round counts down with a chat line, flag sinkTick). |
 | `npc-stat-sheet.mjs` | 287 | The NPC stat block as an ApplicationV2 actor sheet, shared by the Mount and the Warband: header and tabs, HP/AC/level, attacks, specials, features, spells, description, effects and the system's own data-action names (item-attack, roll-hp, cast-npc-spell...) mapped to V2 actions, tab handling and emulateItemDrop. Markup in templates/actors/npc-stat/. |

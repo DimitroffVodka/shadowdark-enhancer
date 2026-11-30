@@ -312,7 +312,10 @@ export class BoatSheet extends VehicleSheet {
     const modeKey = picked.mode === "advantage" ? "SDE.ship.chat.withAdvantage"
       : picked.mode === "disadvantage" ? "SDE.ship.chat.withDisadvantage" : "";
     // At creatures or another ship (#603 Phase 2): the user's targets, the first one aimed at.
-    const targets = [...(game.user.targets ?? [])].map((tok) => tok.actor).filter((a) => a && a.uuid !== this.document.uuid);
+    // A ship is one actor whatever its token: an unlinked ship token's hits still land on the ship (its sheet, its sinking).
+    const targets = [...(game.user.targets ?? [])].map((tok) => tok.actor)
+      .map((a) => (a?.type === `${MODULE_ID}.boat` ? game.actors.get(a.id) ?? a : a))
+      .filter((a) => a && a.uuid !== this.document.uuid);
     const acOf = (a) => Number(a.type === `${MODULE_ID}.boat` ? a.system.ac : a.system?.attributes?.ac?.value) || 0;
     const hit = new Set(hitsTargets(attack.total, targets.map(acOf), props.blast));
     const lines = [];
