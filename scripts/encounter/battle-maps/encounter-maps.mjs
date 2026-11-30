@@ -331,7 +331,8 @@ export const deckFor = (boatType) => DECKS[String(boatType ?? "").trim().toLower
  */
 export function deckMap(deck, terrain) {
   const decks = ENCOUNTER_MAPS.filter((m) => m.variant === "day" && m.deck === deck);
-  return decks.find((m) => m.terrains.includes(terrain)) ?? decks[0] ?? null;
+  // A river's banks would read wrong at sea: open water falls back to an open-water deck first.
+  return decks.find((m) => m.terrains.includes(terrain)) ?? decks.find((m) => !m.terrains.includes("river")) ?? decks[0] ?? null;
 }
 
 /** Ids of the maps a GM can pin or disable: the day maps. */

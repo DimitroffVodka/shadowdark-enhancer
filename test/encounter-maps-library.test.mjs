@@ -612,6 +612,7 @@ describe("decks (#602)", () => {
     assert.equal(deckMap("longship", "arctic_sea").id, "arctic-sea-ice-floes");
     assert.equal(deckMap("galleon", "ocean").id, "ocean-open-sea");
     assert.equal(deckMap("galleon", "arctic_sea").deck, "galleon", "a galleon on arctic sea is still a galleon's deck");
+    assert.equal(deckMap("rowboat", "arctic_sea").id, "lake-calm", "a canoe at sea: open water, not a river's banks");
     assert.equal(deckMap(null, "lake"), null);
     for (const m of ENCOUNTER_MAPS.filter((x) => x.boat)) assert.ok(["rowboat", "longship", "galleon"].includes(m.deck), `${m.id} names its deck`);
   });
