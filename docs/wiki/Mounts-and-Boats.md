@@ -6,7 +6,7 @@ Two Actor sub-types with dedicated sheets, for *Western Reaches* mounts,
 boats, and siege vehicles. Warband units have their own: see
 [Warbands](Warbands.md).
 
-![The Boat sheet](images/boat-sheet.png)
+![The ship sheet on the Weapons tab: a damaged galleon with a ballista ready to fire and a dismantled trebuchet](images/boat-sheet.png)
 
 ---
 
@@ -101,41 +101,72 @@ travels overland. Riding on the map doesn't change it.
 
 ## Boat
 
-A party-like vehicle container featuring five tabs:
+The ship sheet follows your light or dark theme. Its header holds the ship's
+type, cost and properties, then the hull: HP with a bar and the ship's state
+(Afloat, Damaged, Sinking with rounds left, Sunk), AC, speed as hexes a day and
+feet a round, passengers against capacity (its HP), and crew against required
+with a warning when short. Five tabs below:
 
 | Tab | Contents |
 |---|---|
-| **Overview** | Vessel stats (HP, AC, Speed, Cost, Capacity), Command roster, and sinking tracker. |
-| **Passengers & Crew** | Occupant roster with role selectors (Passenger, Captain, Gunner, Crew). |
-| **Cargo** | Inventory tracked against cargo slots. |
-| **Weapons** | Mounted siege weapons (up to 2) with inline roll buttons. |
-| **Description** | Free-form notes rendered on high-contrast parchment. |
+| **Overview** | Repairs, sinking tracker, Command roster with Right the ship, crew and cargo numbers, properties, weather notes. |
+| **Deck** | Everyone aboard, with a role each (Passenger, Captain, Gunner, Crew). |
+| **Weapons** | One card per mounted siege weapon: assembled, loaded, operator, Fire. |
+| **Hold** | Cargo against gear slots; ammunition at 2 a piece, a dismantled weapon at 30. |
+| **Notes** | Free-form notes. |
 
 ### Crew roles
 
-Assign each occupant a role on the **Passengers & Crew** tab. The role displays
-as a badge (⚓ Captain, 🎯 Gunner) and enables vehicle actions:
+Assign each occupant a role on the **Deck** tab with the drop-down beside
+their name. The role enables vehicle actions:
 
 - **Captain:** Controls the vessel. The Overview Command box displays the
   captain and a **Right the ship (CS3)** button. (Righting a capsized vessel is
   an optional Cursed Scroll 3 rule using DC 20 STR; Sea Wolf captains roll with
   advantage automatically).
-- **Gunner:** Operates siege weapons. Firing a weapon on the Weapons tab
-  pre-selects the assigned gunner.
+- **Gunner:** Operates siege weapons. A weapon with no operator picked uses
+  the gunner.
 - **Crew:** Trained hands operating the vessel.
 
 **Crew requirements:** WR's *Crew (C)* property requires 4+ trained crew to
-move. The **Crew aboard** counter tallies Captains, Gunners, Crew, and the
-**Hired crew** field. Plain Passengers do not count toward crew requirements.
+move. The header's **Crew** reads aboard / required: aboard tallies Captains,
+Gunners, Crew, and the **Hired crew** field. Plain Passengers do not count
+toward crew requirements.
 
 ### Boat types
 
-Canoe · Galleon · Junk · Longboat · Raft · Rowboat · Sailboat · Sloop · Custom
+Canoe · Galleon · Junk · Longboat · Raft · Rowboat · Sailboat · Sloop
+
+Picking a type in the header fills cost, speed, AC, HP, gear slots and
+properties from that row of the PGWR p.118 BOATS table. The numbers come from
+the boats you imported from your own Player's Guide (see below); before that
+import, picking a type sets only the type and you fill the stats in by hand.
+
+### Repairs
+
+Damage shows as "1 week, X gp" (1 gp per HP, PGWR p.118). **Repair** restores
+full HP and posts the cost to chat.
 
 ### Siege weapons
 
-Mount up to **two** siege weapons (trebuchets restricted to galleons) on the
-**Weapons** tab by dragging them from a compendium.
+A ship with the **Weapons** property mounts up to **two** siege weapons, and a
+trebuchet only on a galleon (PGWR p.118). The sheet refuses a mount that breaks
+those rules. Drag a weapon onto the **Weapons** tab; it arrives dismantled and
+empty. By PGWR p.119:
+
+- **Assemble / Dismantle:** instant outside combat; in combat it takes 10
+  rounds and the card counts them down.
+- **Reload:** the operator's full turn. In combat the weapon can't fire that
+  same round.
+- **Fire:** the operator's attack (DEX plus attack bonuses, with a Normal /
+  Advantage / Disadvantage (untrained) choice) and the damage in one chat card.
+  Exploding dice are rolled out, Blast is noted. The weapon is then empty and one
+  Siege Weapon Ammunition leaves the hold.
+- Fire refuses, and says why, when the weapon isn't assembled, isn't loaded,
+  has no operator, or the hold has no ammunition.
+
+A weapon mounted before this sheet keeps working: it reads as assembled and
+loaded.
 
 ### Sinking countdown
 
@@ -147,10 +178,9 @@ The Overview tab provides controls for taking on water: **begin sinking**,
 Passengers do not consume cargo slots. They are tracked against the vessel's
 **HP-derived passenger capacity**, reported separately from cargo slot limits.
 
-### Description
+### Notes
 
-The **Description** tab provides a notes area for vessel lore and port history,
-styled on high-contrast parchment for light and dark theme readability.
+The **Notes** tab is a free-form area for vessel lore and port history.
 
 ---
 
@@ -212,10 +242,9 @@ Each weapon includes damage, range, cost, 30-slot bulk, and **Blast** /
 To arm a boat, open its **Weapons** tab and drag a siege weapon from the
 compendium onto the sheet.
 
-Each mounted weapon includes **Attack** and **Damage** buttons:
-- **Attack:** Selects the operator and roll mode (**Normal / Advantage /
-  Disadvantage (untrained)**). Rolls `1d20 +` the operator's ranged attack bonus.
-- **Damage:** Rolls the weapon's damage dice (e.g. `5d6` for trebuchet).
+Each mounted weapon is a card with **Assemble**, **Reload** and **Fire** (see
+[Siege weapons](#siege-weapons) above). Put the ammunition in the ship's
+**Hold**.
 
 ---
 
@@ -227,7 +256,7 @@ browser reload.
 
 **A dropped actor did not become an occupant.**
 Drop the actor token or sheet directly onto the **Riders** (mount) or
-**Passengers & Crew** (boat) tab rather than the Overview tab.
+**Deck** (boat) tab rather than the Overview tab.
 
 **The mount sheet looks like a plain NPC sheet.**
 The extra Riders, Inventory, and Mount tabs appear alongside standard NPC tabs.

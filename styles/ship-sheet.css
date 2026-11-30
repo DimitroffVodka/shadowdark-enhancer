@@ -1,0 +1,47 @@
+/* Ship sheet (Boat actor): the shared kit (sde-ui.css) plus the few parts it lacks. Dark and light come from the kit's tokens. */
+
+.sde-ship .sde-ship-pane:not(.active) { display: none; }
+
+/* header: name, type picker, cost and property chips */
+.sde-ship .sde-ship-head { align-items: flex-start; }
+.sde-ship .sde-ship-head > img { width: 64px; height: 64px; cursor: pointer; }
+.sde-ship .sde-ship-id { display: flex; flex-direction: column; gap: 6px; }
+.sde-ship input.sde-ship-name { height: auto; padding: 0 2px; border-color: transparent; background: transparent; font: 400 26px/1.15 var(--ui-title); color: var(--ui-text); }
+.sde-ship input.sde-ship-name:hover { border-color: var(--ui-line); }
+.sde-ship select.sde-ship-type { width: auto; min-width: 130px; font-weight: 700; }
+
+/* hull: HP bar and state, then AC / speed / passengers / crew */
+.sde-ship-hull { flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px; padding: 10px 16px 12px; border-bottom: 1px solid var(--ui-line); background: var(--ui-panel); }
+.sde-ship-hp { display: flex; align-items: center; gap: 8px; }
+.sde-ship-hp .ui-bar { height: 10px; }
+.sde-ship-stats { display: grid; grid-template-columns: 70px repeat(3, minmax(0, 1fr)); gap: 14px; }
+.sde-ship-stat { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 12px; }
+.sde-ship-stat .ui-chip { align-self: flex-start; }
+.sde-ship-speed { display: flex; align-items: center; gap: 6px; color: var(--ui-body); }
+.sde-ship .sde-ship-bad { color: var(--ui-danger-text); }
+@container (max-width: 520px) { .sde-ship-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* overview */
+.sde-ship-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+.sde-ship-props { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+
+/* drop zones */
+.sde-ship-drop { display: flex; flex-direction: column; gap: 10px; min-height: 60px; border-radius: var(--ui-r2); }
+.sde-ship-drop.sde-drag-over { outline: 2px dashed var(--ui-frame); outline-offset: 3px; }
+.sde-ship .ui-row > select.sde-ship-role { width: 120px; flex: 0 0 auto; }
+
+/* weapon cards */
+.sde-ship-weapon .ui-card-head > img { width: 36px; height: 36px; border: 1px solid var(--ui-line); border-radius: var(--ui-r); object-fit: cover; cursor: pointer; }
+.sde-ship-weapon .ui-card-name { cursor: pointer; }
+.sde-ship-wstate { display: flex; flex-wrap: wrap; gap: 6px; }
+.sde-ship-wrow { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.sde-ship-wrow .ui-card-actions { gap: 6px; }
+.sde-ship .ui-btn[aria-disabled="true"] { opacity: .55; }
+.sde-ship-why { margin: 0; font-size: 12px; }
+.sde-ship-mount-empty { border: 1px dashed var(--ui-line); border-radius: var(--ui-r2); padding: 18px 16px; }
+
+/* the Fire chat card */
+.sde-ship-fire h3 { margin: 0 0 4px; }
+.sde-ship-fire h4 { margin: 8px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.sde-ship-fire ul { margin: 6px 0 0; padding-left: 18px; }
+.sde-ship-fire .sde-ship-fire-foot { margin: 6px 0 0; font-style: italic; }
