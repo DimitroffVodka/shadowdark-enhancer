@@ -314,7 +314,8 @@ the party token travels.
   straight away; after a camp, **Start day** opens the next one at 06:00 (or sunrise, if later), and it is
   also the restart for a party with no hexes per day set. Nothing is asked: the method is read from the party (mounted
   when every member rides a mount, from the riders on each mount's sheet;
-  sailing when every member is aboard one boat; else walking), and the pace is
+  sailing whenever the party is aboard a ship, boarded from the [party sheet](Party.md);
+  else walking), and the pace is
   the standing one from the Travel panel's **Speed** step, **Normal** or
   **Push** (half as many hexes again, at the same rate). Any player whose
   character travels can change it, not only the GM. It holds every dawn
@@ -327,7 +328,16 @@ the party token travels.
   what to press: import it once from your GM Guide (**Importer Hub > Rules Data
   > Import from GM Guide**), or type today's hexes there. The **Open Rules Data**
   button under the hint opens that step. Once the table is filled, or when
-  sailing aboard a boat actor with a speed, Start day doesn't ask.
+  the party is aboard a ship with a speed, Start day doesn't ask.
+- **Sailing.** Board a ship from the [party sheet](Party.md) and the party sails at
+  once, even mid-day: the hexes already spent stay spent and the day's budget
+  becomes the ship's speed (pushed if the day is). The party token wears the
+  ship's art and the ship's own token is hidden. A ship sails only where the
+  Rules Data terrain table gives a **With boat** cost (water: GMWR p.41 gives
+  arctic sea, lake and ocean 1); any other hex is land and bounces until the
+  party disembarks. Disembark puts the ship's token back on the party's hex, and
+  the party walks ashore. Start travel with only a ship's token selected is
+  refused: the ship travels with a party aboard.
 - **Moving the travel token** costs each hex's terrain cost from the day's
   hexes, and moves the world clock: a travel day is 8 hours, so walking costs
   2 hours per point. Following a path from one path hex to the next costs 1.
@@ -335,7 +345,7 @@ the party token travels.
   costs (a tower on a swamp, a swamp's cost), and one hex when the row names
   none or the map is not made from a known book's print; only that book's own
   rows count. A location on lava is never worse than difficult: it costs the
-  Terrain types table's difficult cost or less, on foot or by boat, where an ordinary
+  Terrain types table's difficult cost or less on foot (a ship still can't sail onto it), where an ordinary
   lava hex stays impassable; a storm in a harsh climate still blocks it. The GM's charge is the one that counts: a player's route preview
   shows one hex for a keyed location or settlement, and a move the day can't
   pay for at the ground's price is sent back with nothing spent. The GM sees a

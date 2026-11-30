@@ -100,7 +100,22 @@ travels on a hex map, and the one Deploy, Recall and the HUD act on.
   cell so the map shows around it, one cell wide with no ring and no rotation. The
   actor's portrait keeps the emblem tile; the standard is the token's picture only.
   A larger token shrinks onto the hex under its old centre, and a token dressed at
-  an older picture or size is re-dressed when travel starts.
+  an older picture or size is re-dressed when travel starts. While the party is
+  aboard a ship it wears the ship's token picture instead, at the same size, and
+  gets the standard back at Disembark.
+- **Aboard a ship.** The Members tab boards the party onto a ship: drop a Boat
+  actor on it, or press **Board** next to a ship whose token is within one hex of
+  the party token (a ship with no token on the map can be dropped anywhere). Any
+  ship works, the party's own or one it pays passage on, and boarding costs no
+  time. The tab then reads **Aboard** with the ship's name and a **Disembark**
+  link. While aboard, overland travel sails (see
+  [Crawl Strip and Crawl Bar](Crawl-Strip-and-Crawl-Bar.md)), the ship's own token
+  is hidden and the party token wears the ship. Disembark puts the ship's token
+  back, visible, on the party's hex, wherever the GM happens to be looking; the
+  ship stays there. The ship's Passengers tab is its own roster: who else is
+  aboard never changes who travels, and its NPCs stand on deck in a sea
+  encounter. The party's owner or a GM can board and disembark; the GM's client
+  does the work, so a GM must be connected.
 - **Linked only.** Deploy and Recall need a *linked* Party token on the scene.
   Without one they say so rather than guess; drag the Party actor onto the scene.
 - **HUD.** Selecting it shows **Open Party** (for anyone with that Party)

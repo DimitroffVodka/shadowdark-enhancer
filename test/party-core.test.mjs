@@ -51,3 +51,12 @@ test("future roster versions and malformed saved values are unknown, not empty",
   assert.throws(() => normalizeParty({ version: 2, members: [] }));
   assert.throws(() => normalizeParty({ version: 1, members: "broken" }));
 });
+test("a ship with a token here is boarded only from within one hex; one with none, anywhere", async () => {
+  const { mayBoard } = await import("../scripts/party/party-core.mjs");
+  const near = (a, b) => Math.abs(a.i - b.i) <= 1 && Math.abs(a.j - b.j) <= 1;
+  assert.equal(mayBoard({ party: [{ i: 5, j: 5 }], ship: [{ i: 5, j: 6 }], near }), true, "the next hex");
+  assert.equal(mayBoard({ party: [{ i: 5, j: 5 }], ship: [{ i: 5, j: 5 }], near }), true, "the same hex");
+  assert.equal(mayBoard({ party: [{ i: 5, j: 5 }], ship: [{ i: 9, j: 5 }], near }), false, "too far");
+  assert.equal(mayBoard({ party: [], ship: [{ i: 9, j: 5 }], near }), false, "the ship is here and the party is not");
+  assert.equal(mayBoard({ party: [], ship: [], near }), true, "no ship token: a voyage already under way");
+});

@@ -200,16 +200,16 @@ const BUILT = [
     { party: [1300, 1500, 2400, 2100], foes: [2500, 1900, 3200, 2400] }),
   // 5x2 squares amidships.
   built("river-rowboat", ["river"], [ENDLESS_RIVER, ROWBOAT],
-    { width: 4400, height: 1600, party: [1900, 700, 2400, 900], boat: true }),
+    { width: 4400, height: 1600, party: [1900, 700, 2400, 900], boat: true, deck: "rowboat" }),
   // 6x2 squares amidships.
   built("lake-calm", ["lake"], [RIVER_AND_WATER, OCEAN_SURFACE, ROWBOAT],
-    { party: [1700, 1400, 2300, 1600], boat: true }),
+    { party: [1700, 1400, 2300, 1600], boat: true, deck: "rowboat" }),
   // 14x4 squares: the main deck, under the sails.
   built("ocean-open-sea", ["ocean"], [OCEAN_TEXTURES, OCEAN_SURFACE, GALLEON],
-    { party: [1100, 1300, 2500, 1700], boat: true }),
+    { party: [1100, 1300, 2500, 1700], boat: true, deck: "galleon" }),
   // 9x2 squares in the longship's waist.
   built("arctic-sea-ice-floes", ["arctic_sea"], [OCEAN_TEXTURES, SNOWY_WINTER, LONGSHIP],
-    { party: [1500, 1400, 2400, 1600], boat: true }),
+    { party: [1500, 1400, 2400, 1600], boat: true, deck: "longship" }),
   built("desert-dunes", ["desert"], [DESERT_ASSETS]),
   built("salt-flat", ["salt_flat"], [DESERT_ASSETS]),
 ];
@@ -317,6 +317,23 @@ const PACKS = [
 ];
 
 export const ENCOUNTER_MAPS = [...BUILT, ...CAMPS, ...PACKS];
+
+/**
+ * The deck a boat type fights on (#602), by the boats of PGWR p.118: the small open boats on a rowboat, the
+ * Longboat on a longship, the sailing ships on a galleon. Null for a type the book doesn't name.
+ */
+const DECKS = { raft: "rowboat", canoe: "rowboat", rowboat: "rowboat", longboat: "longship", sailboat: "galleon", sloop: "galleon", junk: "galleon", galleon: "galleon" };
+export const deckFor = (boatType) => DECKS[String(boatType ?? "").trim().toLowerCase()] ?? null;
+
+/**
+ * The water map for a party aboard a ship (#602): the deck is the ship's, the water the hex's. A deck the
+ * library has on that water is it; otherwise that deck on whatever water the library has it on. Null for no deck.
+ */
+export function deckMap(deck, terrain) {
+  const decks = ENCOUNTER_MAPS.filter((m) => m.variant === "day" && m.deck === deck);
+  // A river's banks would read wrong at sea: open water falls back to an open-water deck first.
+  return decks.find((m) => m.terrains.includes(terrain)) ?? decks.find((m) => !m.terrains.includes("river")) ?? decks[0] ?? null;
+}
 
 /** Ids of the maps a GM can pin or disable: the day maps. */
 const DAY_IDS = new Set(ENCOUNTER_MAPS.filter((m) => m.variant === "day").map((m) => m.id));

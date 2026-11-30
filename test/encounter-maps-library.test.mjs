@@ -38,6 +38,8 @@ import {
 } from "../scripts/encounter/battle-maps/constants.mjs";
 import {
   ENCOUNTER_MAPS,
+  deckFor,
+  deckMap,
   campVariantOf,
   enabledMapsFor,
   getEncounterMap,
@@ -593,5 +595,25 @@ describe("partyZone", () => {
     zone[0] = -1;
     assert.notEqual(woods.party[0], -1);
     assert.deepEqual(partyZone(woods), woods.party);
+  });
+});
+
+describe("decks (#602)", () => {
+  test("a boat type fights on the deck PGWR p.118 makes it: small boats a rowboat, the Longboat a longship, sailing ships a galleon", () => {
+    for (const t of ["Raft", "Canoe", "Rowboat", " rowboat "]) assert.equal(deckFor(t), "rowboat", t);
+    assert.equal(deckFor("Longboat"), "longship");
+    for (const t of ["Sailboat", "Sloop", "Junk", "Galleon"]) assert.equal(deckFor(t), "galleon", t);
+    assert.equal(deckFor("Airship"), null);
+    assert.equal(deckFor(undefined), null);
+  });
+  test("the deck on the hex's water when the library has it, else that deck on the water it has", () => {
+    assert.equal(deckMap("rowboat", "lake").id, "lake-calm");
+    assert.equal(deckMap("rowboat", "river").id, "river-rowboat");
+    assert.equal(deckMap("longship", "arctic_sea").id, "arctic-sea-ice-floes");
+    assert.equal(deckMap("galleon", "ocean").id, "ocean-open-sea");
+    assert.equal(deckMap("galleon", "arctic_sea").deck, "galleon", "a galleon on arctic sea is still a galleon's deck");
+    assert.equal(deckMap("rowboat", "arctic_sea").id, "lake-calm", "a canoe at sea: open water, not a river's banks");
+    assert.equal(deckMap(null, "lake"), null);
+    for (const m of ENCOUNTER_MAPS.filter((x) => x.boat)) assert.ok(["rowboat", "longship", "galleon"].includes(m.deck), `${m.id} names its deck`);
   });
 });

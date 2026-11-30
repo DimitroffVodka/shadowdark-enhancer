@@ -97,7 +97,8 @@ setting, fills the tables in directly.
   type, then give a hex cost, and a cost **with boat** where a boat changes it.
   A terrain with a type and no cost of its own costs what its type does in
   **Terrain types**. Impassable terrain can't be entered, except by boat when
-  it has a boat cost.
+  it has a boat cost. A party aboard a ship sails only onto terrain with a
+  **with boat** cost: a terrain without one is land to a ship.
 - **Elevation**: which terrains count as slight or high elevation for hex
   visibility. **Mountain counts as high** until you change it, and nothing
   counts as slight: the Western Reaches has no hills.

@@ -406,7 +406,10 @@
 .sde-party .sdp-mountgear .sdp-itemlist .n { cursor: default; }
 .sde-party .sdp-mountgear .sdp-itemlist .n:hover { text-decoration: none; }
 .sde-party .sdp-missing-note { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; font-size: 12px; color: var(--ui-muted); }
-.sde-party .sdp-missing-note a { color: var(--ui-text); cursor: pointer; text-decoration: underline; }
+.sde-party .sdp-boat-note { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; font-size: 12px; color: var(--ui-muted); }
+/* The Board links lead; the drop hint is a line of its own under them. */
+.sde-party .sdp-boat-note a + .sdp-boat-hint { flex-basis: 100%; }
+.sde-party .sdp-boat-note a, .sde-party .sdp-missing-note a { color: var(--ui-text); cursor: pointer; text-decoration: underline; }
 .sde-party .sdp-inv { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 15px; align-items: start; }
 .sde-party .sdp-inv-main, .sde-party .sdp-inv-side { display: flex; flex-direction: column; gap: 15px; min-width: 0; }
 .sde-party .sdp-cap.over { color: var(--ui-danger-text); font-weight: 700; }

@@ -24,7 +24,7 @@ and Forge & Loot features.
 [`time`](#time--season-day-and-night-sun-moon-and-anchors) ·
 [`overland`](#overland--the-travel-state)
 
-**API version:** `1.37.0` (semver — additive changes bump the minor version,
+**API version:** `1.38.0` (semver — additive changes bump the minor version,
 breaking changes the major; check `apiVersion` before relying on newer keys).
 
 ## Discovery
@@ -1906,7 +1906,7 @@ a world with no other rulesets behaves exactly as before.
 
 | Call | Returns |
 |---|---|
-| `rules.terrainCost(terrain, { boat, weather, harsh })` | Hexes of movement to enter a terrain. `Infinity` when impassable, `null` for a terrain it has no value for. |
+| `rules.terrainCost(terrain, { boat, sailing, weather, harsh })` | Hexes of movement to enter a terrain. `Infinity` when impassable, `null` for a terrain it has no value for. |
 | `rules.hexesPerDay(method)` | Hexes a day for `"walking"`, `"mounted"` or `"sailing"`, or `null`. |
 | `rules.visibility()` | `{ darkness, stormy, excellent, slight, high, elevation }`: the hex visibility modifiers (numbers or `null`), and `elevation`, `{ terrain: "slight" \| "high" }` for every terrain that has one. |
 | `rules.climate(region, season)` | `{ region, season, label, harsh }` or `null`. `harsh` is `"always"`, `"storm"` (harsh in stormy weather only) or `""`. |
@@ -1917,7 +1917,9 @@ a world with no other rulesets behaves exactly as before.
   `TERRAIN_TAGS`): `forest`, `salt_flat`, `arctic_sea` and so on. A printed
   spelling (`"Salt Flat"`) works too.
 - **`terrainCost` options.** `boat: true` uses the terrain's cost with a boat
-  where it has one. `weather: "stormy"` (or the table's own wording,
+  where it has one, and its cost on foot where it has none. `sailing: true`
+  (1.38.0) is a ship under way: the With boat cost, and `Infinity` for a
+  terrain with none, since a ship can't sail onto land. `weather: "stormy"` (or the table's own wording,
   `"Stormy weather"`, in any case) makes normal terrain cost what difficult
   terrain does, and with `harsh: true` (a harsh climate, from `climate()`)
   makes every terrain impassable for the day. A terrain with a type and no
@@ -2113,7 +2115,7 @@ o.state();      // a copy of the travel state, plus derived fields:
 
 await o.rollWeather();                 // GM: roll today's weather (1.15.0)
 await o.rollWeather({ reroll: true }); // replace today's roll (Predict)
-await o.startDay({ method: "walking", pushed: false, boatUuid: null, hexes: null });   // GM (1.16.0; hexes 1.20.0)
+await o.startDay({ method: "walking", pushed: false, hexes: null });   // GM (1.16.0; hexes 1.20.0)
 await o.setAutoTravel(true);   // party owner or GM: a clicked route runs over days (1.34.0)
 await o.setAutoGoal({ i, j }); // GM or an owner: remember the journey's destination (1.35.0)
 await o.resumeAutoTravel();    // GM or an owner: continue to that destination after a stop (1.35.0)
@@ -2158,18 +2160,23 @@ card with the roll.
 A storm makes normal terrain difficult, and a storm in a harsh climate makes
 every hex impassable. The day's movement prices hexes that way (below).
 
-### `overland.startDay({ method?, pushed?, boatUuid? })` and moving
+### `overland.startDay({ method?, pushed?, hexes? })` and moving
 
 Added in 1.16.0 (Overland O5, #231; design §5.1, §5.2). GM only, forwarded to
 the active GM like `rollWeather`. Refused when nobody is travelling. Resolves
 to `{ ok: true }` or `{ ok: false, error }`.
 
 Since 1.25.0 (#257), a `method` left out is read from the party
-(`overland.partyMethod()`), with its boat; a `pushed` left out is the standing
-pace (`overland.setPace`); and a `pushed` given becomes the standing pace.
+(`overland.partyMethod()`); a `pushed` left out is the standing pace
+(`overland.setPace`); and a `pushed` given becomes the standing pace. Since
+1.38.0 (#602) a party aboard a ship sails whatever `method` says, its speed is
+the day's hexes, and `"sailing"` is refused to a party that isn't aboard; a
+`boatUuid` passed (before 1.38.0 it named the boat) is ignored.
 
 `overland.partyMethod()` (1.25.0) returns `{ method, boatUuid, mounts, ride }`:
-sailing when every member is aboard one Boat actor (its `occupants`), mounted
+sailing whenever the travelling party is aboard a ship (since 1.38.0, #602: the
+party actor's `flags["shadowdark-enhancer"].aboard`, a Boat actor's uuid, set
+by Board on the party sheet; who else is on the ship doesn't matter), mounted
 when every member rides a Mount actor (its `occupants` flag), else walking;
 `mounts` counts the Mounts carrying members, which eat at camp; `ride` maps a
 member's actor uuid to its mount's name.
@@ -2227,8 +2234,11 @@ when a player should run the party.
 2. **The budget**:
    - The base is `hexes` when given (since 1.20.0: Start day's **Hexes
      today**, so travel works before the rules data is imported), else the
-     boat's `system.speed` when sailing aboard a boat actor (`boatUuid`), else
+     ship's `system.speed` when the party is aboard one, else
      `rules.hexesPerDay(method)`. With no base the day is refused.
+   - Boarding or disembarking with a day open (#602) changes the method at
+     once: the hexes spent stay spent, and the budget and clock rate become
+     the new method's, pushed if the day is.
    - A pushed day has `floor(base × 1.5)` points; otherwise the base. `spent`
      starts at 0.
 3. **The clock rate** is 8 hours over the base, so walking at 4 a day takes 2
@@ -2241,7 +2251,10 @@ when a player should run the party.
 **Moving the travel token** spends the day. Nothing else prices a move: other
 tokens, a combat, and moves while not travelling are left alone.
 
-- A hex's cost is `rules.terrainCost(terrain, { weather, harsh, boat })`:
+- A hex's cost is `rules.terrainCost(terrain, { weather, harsh, sailing })`, `sailing`
+  while the party is aboard a ship (#602):
+  - aboard, a terrain's With boat cost, and a terrain with none (land) is closed:
+    roads, and the cap on a location's lava below, don't open it to a ship;
   - a storm makes normal terrain difficult;
   - a storm in a harsh climate makes every hex impassable;
   - from one path hex to another costs 1;
@@ -2257,9 +2270,9 @@ tokens, a combat, and moves while not travelling are left alone.
     and the GM's charge is the truth, so a move the day cannot pay for at the
     ground's price bounces with nothing spent. One exception: a location
     whose ground is lava is priced as difficult at worst (the Terrain types
-    table's difficult cost, on foot or by boat, the lesser of that and the
-    rules' own cost), never impassable, because a location is a place the
-    party can reach. Lava on an ordinary hex, and a location on water, are
+    table's difficult cost, the lesser of that and the rules' own cost), never
+    impassable on foot, because a location is a place the party can reach; a
+    ship still can't sail onto it. Lava on an ordinary hex, and a location on water, are
     unchanged, and a storm in a harsh climate still blocks it;
   - a hex the rules data doesn't know costs 1.
 - A **displace** move (Foundry's movement action) is free. That is how a GM
@@ -2533,6 +2546,7 @@ scene's choice changes, and once on load.
   `overland.setPace`; `overland.startDay` reads the method and the pace when they're left out.
   `overland.makeCamp` makes the camp before the night (with Shadowdark Extras' `deferRest` and
   `camping.dawn`) and needs an open travel day, and the state gains `camp` and the held encounter `interrupts`.
+- `1.38.0` (#602) adds `rules.terrainCost`'s `sailing` option (a ship: the With boat cost, or impassable). `overland.partyMethod()` reads sailing from the party's aboard link instead of Boat actors' `occupants`, and `overland.startDay` sails only when the party is aboard a ship, ignoring `boatUuid`.
 - `1.37.0` adds `rumors.tell` and `rumors.pick` (a rumor the GM wrote, rows the GM chose), and `announce` on `give`.
 - `1.36.0` adds `overland.travelBlocked({ i, j })`, why the party cannot enter a destination today (`"storm"`, `"weather"`, `"terrain"` or `null`); the automatic journey's day-walking. `"storm"` and `"weather"` are worth retrying at dawn; `"terrain"` is checked first, is permanent and stops the journey.
 - `1.35.0` remembers the automatic journey's destination as `autoGoal` and adds `overland.setAutoGoal` / `overland.resumeAutoTravel`, so a stop at a keyed location or another interruption can be picked up with Travel > Resume auto.
