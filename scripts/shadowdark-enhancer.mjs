@@ -17,6 +17,7 @@ import { adoptHexScene, registerHexAdoption } from "./hex-map/hex-adoption.mjs";
 import { HexFog, ownsHexFog, registerHexFog } from "./hex-map/hex-fog.mjs";
 import { ownsBakedMap, registerBakedMaps } from "./hex-map/baked-map.mjs";
 import { registerHexArt, setHexArtDrawn, buildDrawnMap, newLook } from "./hex-map/hex-art.mjs";
+import { registerSavedTags } from "./hex-map/saved-tags.mjs";
 import { fillKeyedGround, removeKeyedGround } from "./hex-map/keyed-ground.mjs";
 import { ICONS } from "./shared/icons.mjs";
 import { claimGmTab, isActiveGM } from "./shared/gm-relay.mjs";
@@ -171,7 +172,7 @@ const STYLESHEET_REV = "2ba8e736cf24";
 // stale); module.json carries the same hash and is fetched fresh at runtime. A
 // mismatch is a stale cache by construction — it cannot be anything else. Both
 // stamps are written by `npm run inventory` and gated by `inventory:check`.
-const BUILD_REV = "5f43ef6791a7";
+const BUILD_REV = "e335260d160e";
 
 /**
  * Tell the user when their browser is running an old build of this module, and
@@ -388,6 +389,7 @@ Hooks.once("init", () => {
   registerBakedMaps();
   // After the baked maps, so a baked scene keeps its manager slot.
   registerHexArt();
+  registerSavedTags();
   registerHexCoordinates();
   registerMapNetwork();
   registerHexMapControls();
