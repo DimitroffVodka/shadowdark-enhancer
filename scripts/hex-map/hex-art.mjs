@@ -18,7 +18,7 @@
  * written to the others (shareTags).
  *
  * A keyed hex's own picture (keyed-art.mjs) is drawn into its chunk over its ground, per client: a player sees it once
- * the fog discloses the hex's locations, the GM always, faded until then, as baked-map.mjs shows its keyed sprites.
+ * the fog discloses the hex's locations, the GM always, marked with a "?" until then, as baked-map.mjs shows its keyed sprites.
  */
 import { MODULE_ID } from "../shared/module-id.mjs";
 import { replaceModuleFlag } from "../shared/module-flags.mjs";
@@ -207,6 +207,8 @@ function managerClass() {
     #dirty = new Set();
     /** Keyed hex → the alpha its picture shows at on this client (absent: hidden by the fog). */
     #shown = new Map();
+    /** Keyed hexes the GM sees but the party has not found: drawn solid, with the not-found mark. */
+    #unfound = new Set();
     /** Keyed hexes this client has seen, for announcing a find. Null until the first fog pass. */
     #known = null;
     #queue = [];
@@ -280,7 +282,7 @@ function managerClass() {
 
     /**
      * Which keyed pictures this client may see, as baked-map.mjs shows its keyed sprites: a player once the fog
-     * discloses the hex's locations, the GM always, faded where the players can't. Re-renders the chunks under each
+     * discloses the hex's locations, the GM always, marked where the players can't. Re-renders the chunks under each
      * hex whose answer changed, and announces a find.
      */
     #refog({ announce = true } = {}) {
@@ -289,7 +291,7 @@ function managerClass() {
       const veiled = ownsHexFog(scene) && !(game.user.isGM && fogHiddenOn());
       const pass = veiled ? readPass(scene) : null;
       const isGM = game.user.isGM && !playerViewOn();
-      const shown = new Map(), seenNow = new Map();
+      const shown = new Map(), seenNow = new Map(), unfound = new Set();
       for (const [num, hex] of this.#hexes) {
         if (!hex.keyed) continue;
         const offset = { i: hex.i, j: hex.j };
@@ -297,14 +299,16 @@ function managerClass() {
         if (seen) seenNow.set(num, offset);
         const view = keyedSpriteView({ isGM, seen });
         if (view.visible) shown.set(num, view.alpha);
+        if (view.unfound) unfound.add(num);
       }
       for (const num of new Set([...shown.keys(), ...this.#shown.keys()])) {
-        if (shown.get(num) === this.#shown.get(num)) continue;
+        if (shown.get(num) === this.#shown.get(num) && unfound.has(num) === this.#unfound.has(num)) continue;
         const hex = this.#hexes.get(num);
         if (!hex) continue;
         for (const key of chunksOver(tileRect(hex, this.#gridSize), CHUNK)) if (this.#chunks.has(key)) this.#dirty.add(key);
       }
       this.#shown = shown;
+      this.#unfound = unfound;
       this.#known = announce ? announceFinds(scene, this.#known, seenNow) : new Set(seenNow.keys());
     }
 
@@ -386,7 +390,9 @@ function managerClass() {
       const r = chunkRect(key, CHUNK), side = Math.ceil(CHUNK * res);
       const texture = PIXI.RenderTexture.create({ width: side, height: side });
       const stage = new PIXI.Container();
-      for (const { hex, src, rotation, mirror, alpha } of piecesOf(nums, this.#hexes, this.#shown)) {
+      const marks = [];
+      for (const { hex, src, rotation, mirror, alpha, unfound } of piecesOf(nums, this.#hexes, this.#shown, this.#unfound)) {
+        if (unfound) marks.push(hex);
         const tile = tiles.get(src);
         if (!tile) continue;
         const t = tileRect(hex, this.#gridSize);
@@ -400,6 +406,7 @@ function managerClass() {
         sprite.rotation = rotation;
         sprite.alpha = alpha;
       }
+      for (const hex of marks) drawUnfoundMark(stage, (hex.x - r.x) * res, (hex.y - r.y) * res, tileRect(hex, this.#gridSize).w * res);
       canvas.app.renderer.render(stage, { renderTexture: texture, clear: true });
       stage.destroy({ children: true });
       const ms = performance.now() - start;
@@ -430,6 +437,16 @@ function managerClass() {
       return { hexes: this.#hexes.size, chunks: this.#chunks.size, chunkBytes, tiles: this.#tiles.size, queued: this.#queue.length, res: this.#res };
     }
   };
+}
+
+/** The GM's not-found mark on a keyed picture: a small "?" badge near the top of the hex, clear of the centre pin. */
+function drawUnfoundMark(stage, x, y, w) {
+  const r = w * 0.07, cy = y - w * 0.27;
+  const badge = stage.addChild(new PIXI.Graphics());
+  badge.lineStyle(Math.max(1, r * 0.18), 0xd9b66a).beginFill(0x1b1b1f, 0.9).drawCircle(x, cy, r).endFill();
+  const q = stage.addChild(new PIXI.Text("?", { fontFamily: "Signika, sans-serif", fontWeight: "bold", fontSize: Math.max(8, r * 1.4), fill: 0xf3e6c4 }));
+  q.anchor.set(0.5);
+  q.position.set(x, cy);
 }
 
 const managedHere = scene => !!scene && CONFIG.Canvas?.managedScenes?.[scene.id] === managerClass();

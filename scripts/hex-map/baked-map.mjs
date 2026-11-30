@@ -186,7 +186,7 @@ function refresh() {
     // The GM's Player view draws the map as a player sees it: no fading, hidden until disclosed.
     const view = keyedSpriteView({ isGM: game.user.isGM && !playerViewOn(), seen });
     mesh.visible = view.visible;
-    mesh.alpha = view.alpha;
+    mesh.alpha = view.alpha;   // shortcut: a baked map shows unfound keyed art solid with no "?" mark; add one if GMs mix them up
   }
   known = announceFinds(scene, known, seenNow);
 }

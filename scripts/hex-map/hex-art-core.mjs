@@ -116,9 +116,10 @@ export function groundOf(state, num, { manifest, picks, seed = 0 }) {
  * @param {string[]} nums  the chunk's hexes, in draw order (chunkIndex)
  * @param {Map<string, object>} hexes  hexesOf()
  * @param {Map<string, number>} [shown]  keyed hex → the alpha its picture shows at on this client; absent is hidden
- * @returns {{hex:object, src:string, rotation:number, mirror:boolean, alpha:number}[]}
+ * @param {Set<string>} [unfound]  keyed hexes the GM sees that the party has not found: their picture is marked
+ * @returns {{hex:object, src:string, rotation:number, mirror:boolean, alpha:number, unfound?:boolean}[]}
  */
-export function piecesOf(nums, hexes, shown = new Map()) {
+export function piecesOf(nums, hexes, shown = new Map(), unfound = new Set()) {
   const pieces = [], covered = new Set();
   for (const num of nums) {
     const hex = hexes.get(num);
@@ -126,7 +127,7 @@ export function piecesOf(nums, hexes, shown = new Map()) {
     if (hex.src) pieces.push({ hex, src: hex.src, rotation: 0, mirror: false, alpha: 1 });
     const alpha = hex.keyed ? (shown.get(num) ?? 0) : 0;
     if (alpha > 0) {
-      pieces.push({ hex, src: hex.keyed, rotation: 0, mirror: false, alpha });
+      pieces.push({ hex, src: hex.keyed, rotation: 0, mirror: false, alpha, unfound: unfound.has(num) });
       covered.add(num);
     }
   }

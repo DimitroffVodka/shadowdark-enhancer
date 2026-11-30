@@ -53,10 +53,10 @@ test("keyedOffset reads an i-j key, negatives included, and refuses anything els
   assert.equal(keyedOffset("a-b"), null);
 });
 
-test("keyedSpriteView: a player sees a sprite only once its hex is disclosed; the GM sees it faded", () => {
+test("keyedSpriteView: a player sees a sprite only once its hex is disclosed; the GM sees it solid, marked until found", () => {
   assert.deepEqual(keyedSpriteView({ isGM: false, seen: true }), { visible: true, alpha: 1 });
   assert.deepEqual(keyedSpriteView({ isGM: false, seen: false }), { visible: false, alpha: 1 });
-  assert.deepEqual(keyedSpriteView({ isGM: true, seen: false }), { visible: true, alpha: 0.5 });
+  assert.deepEqual(keyedSpriteView({ isGM: true, seen: false }), { visible: true, alpha: 1, unfound: true });
   assert.deepEqual(keyedSpriteView({ isGM: true, seen: true }), { visible: true, alpha: 1 });
 });
 
