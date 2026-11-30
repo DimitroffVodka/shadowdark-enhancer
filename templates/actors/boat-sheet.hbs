@@ -69,7 +69,8 @@
           {{#if ship.noRoll}}<p class="ui-muted">{{localize "SDE.ship.zeroHp"}}</p>{{/if}}
           <div class="ui-inline">
             {{#if system.sinking.active}}
-              <button type="button" class="ui-btn" data-action="advanceSinking"><i class="fa-solid fa-forward-step"></i> {{localize "SDE.boat.nextRound"}}</button>
+              {{#if inCombat}}<span class="ui-muted">{{localize "SDE.ship.sinkingAuto"}}</span>
+              {{else}}<button type="button" class="ui-btn" data-action="advanceSinking"><i class="fa-solid fa-forward-step"></i> {{localize "SDE.boat.nextRound"}}</button>{{/if}}
               <button type="button" class="ui-btn ghost" data-action="stopSinking"><i class="fa-solid fa-life-ring"></i> {{localize "SDE.boat.stopSinking"}}</button>
             {{else}}
               <button type="button" class="ui-btn" data-action="beginSinking"><i class="fa-solid fa-water"></i> {{localize "SDE.boat.beginSinking"}}</button>
@@ -155,7 +156,16 @@
     <section class="ui-group sde-ship-pane {{#if tab.weapons}}active{{/if}}" data-tab-content="weapons">
       <h3 class="ui-h">{{localize "SDE.vehicle.siegeWeapons"}} <small>{{localize "SDE.ship.ammoCount" count=ammo.count}}</small></h3>
       {{#unless canMount}}<div class="ui-note">{{localize "SDE.ship.noWeaponsProperty"}}</div>{{/unless}}
-      {{#if inCombat}}<div class="ui-note info">{{localize "SDE.ship.combatHint"}}</div>{{/if}}
+      {{#if fight}}
+      <section class="ui-card sde-ship-fight {{#if fight.moved}}warn{{/if}}">
+        <div class="ui-card-head"><h3 class="ui-card-name">{{localize "SDE.ship.fight.title"}}</h3><span class="ui-tag">PGWR 118</span></div>
+        <p class="ui-muted">{{localize "SDE.ship.fight.rule" feet=fight.feet}} {{localize "SDE.ship.combatHint"}}</p>
+        <div class="ui-inline">
+          <button type="button" class="ui-btn {{#unless fight.moveBlocked}}primary{{/unless}}" data-action="moveShip" {{#if fight.moveBlocked}}aria-disabled="true" data-tooltip="{{fight.moveBlocked}}"{{/if}}><i class="fa-solid fa-sailboat"></i> {{localize "SDE.ship.fight.move" feet=fight.feet}}</button>
+          {{#if fight.moved}}<span class="ui-chip warn">{{localize "SDE.ship.fight.moved"}}</span>{{else if fight.moveBlocked}}<span class="ui-muted">{{fight.moveBlocked}}</span>{{/if}}
+        </div>
+      </section>
+      {{/if}}
       <div class="sde-ship-drop sde-ship-mounts" data-drop="weapon">
         {{#each weapons}}
           <section class="ui-card sde-ship-weapon {{#unless fireBlocked}}good{{/unless}}" data-item-id="{{id}}">

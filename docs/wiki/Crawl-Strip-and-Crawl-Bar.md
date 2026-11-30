@@ -337,7 +337,11 @@ the party token travels.
   arctic sea, lake and ocean 1); any other hex is land and bounces until the
   party disembarks. Disembark puts the ship's token back on the party's hex, and
   the party walks ashore. Start travel with only a ship's token selected is
-  refused: the ship travels with a party aboard.
+  refused: the ship travels with a party aboard. A ship with the Crew property
+  and fewer than 4 trained crew aboard, or a sunk ship, can't sail: Start day
+  says why (PGWR p.118). An Unseaworthy ship rolls its sinking chance when a
+  day starts in a storm on an ocean or arctic sea hex (see
+  [Mounts and Boats](Mounts-and-Boats.md)).
 - **Moving the travel token** costs each hex's terrain cost from the day's
   hexes, and moves the world clock: a travel day is 8 hours, so walking costs
   2 hours per point. Following a path from one path hex to the next costs 1.

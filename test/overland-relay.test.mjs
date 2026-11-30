@@ -240,6 +240,34 @@ test("a travel day aboard a ship takes its speed; sailing is refused to a party 
   assert.equal(stored.overlandState.boatUuid, "Actor.boat");
 });
 
+test("a ship with Crew short of 4 trained crew can't start a day; an Unseaworthy ship rolls when a storm starts at sea (#603)", async () => {
+  travellingDay();
+  const flags = {}, updates = [];
+  const boat = {
+    uuid: "Actor.boat", type: BOAT_TYPE, name: "Raft",
+    system: { speed: 2, hp: { value: 10, max: 10 }, sinking: { active: false, roundsRemaining: 0 }, crew: { required: 4 },
+      properties: { crew: true, unseaworthy: true }, derived: { crewAboard: 3 } },
+    getFlag: (_m, k) => flags[k], setFlag: async (_m, k, v) => { flags[k] = v; }, update: async (u) => { updates.push(u); },
+  };
+  const crew = { id: "crew", type: "NPC", flags: { "shadowdark-enhancer": { party: true, aboard: "Actor.boat" } }, getFlag(_m, k) { return this.flags["shadowdark-enhancer"][k]; } };
+  stored.overlandState = { ...stored.overlandState, tokenUuid: "Scene.s.Token.crew", hex: { num: 1, terrain: "ocean", features: [] } };
+  registerOverland();
+  globalThis.fromUuidSync = (uuid) => ({ "Actor.boat": boat, "Scene.s.Token.crew": { actor: crew } })[uuid] ?? null;
+  const short = await applyAction({ action: "startDay" }, gm);
+  assert.equal(short.ok, false);
+  assert.equal(short.error, "SDE.ship.refuse.crewShort");
+  assert.equal(stored.overlandState.day ?? null, null, "no day opens");
+  assert.equal(rolled.length, 0, "refused before the weather");
+
+  // Crewed: a storm (western 1) on the ocean rolls 1 in 6 for the first storm; a 2 holds.
+  boat.system.derived.crewAboard = 4;
+  dice.push(1, 2);
+  assert.equal((await applyAction({ action: "startDay" }, gm)).ok, true);
+  assert.deepEqual(rolled.slice(0, 2), ["1d6", "1d6"], "the weather, then the storm's sinking chance");
+  assert.deepEqual(flags.storms, { count: 1, last: stored.overlandState.weather.until });
+  assert.equal(updates.length, 0, "it rides out the storm");
+});
+
 test("a travel day is refused to a player, when nobody travels, and without a hexes-per-day figure", async () => {
   travellingDay();
   assert.equal((await applyAction({ action: "startDay", method: "walking" }, { id: "player1", isGM: false })).ok, false);

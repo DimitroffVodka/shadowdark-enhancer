@@ -1,0 +1,144 @@
+/**
+ * Shadowdark Enhancer — the ship in the fight (#603 Phase 2).
+ *
+ * Foundry glue for the rules in ship-rules.mjs (PGWR p.118):
+ *   - the ship acts on its captain's turn: a chat line says so, and the sheet's
+ *     Move (near, double near when Fast) works only then, once a round;
+ *     a ship that moved can't fire its siege weapons that round;
+ *   - at 0 HP the ship starts sinking (1d4 rounds) by itself, and each combat
+ *     round counts it down with a chat line, until it is Sunk.
+ * Automatic work runs on the active GM only.
+ *
+ * Flags on the Boat actor:
+ *   shipMoved = { combatId, round }  the round the ship last moved
+ *   sinkTick  = { combatId, round }  the round the sinking last counted
+ */
+
+import { MODULE_ID } from "../shared/module-id.mjs";
+import { isActiveGM } from "../shared/gm-relay.mjs";
+import { ABOARD_FLAG } from "../party/party-core.mjs";
+import { Party } from "../party/party.mjs";
+import { thisRound, isCaptainTurn, moveRefusal, moveFeet, startsSinking, sinkingTick, shipState } from "./ship-rules.mjs";
+
+const BOAT = `${MODULE_ID}.boat`;
+const F = (key, data) => game.i18n.format(key, data);
+const esc = (s) => foundry.utils.escapeHTML(String(s ?? ""));
+
+/** The running combat as { id, round }, or null outside combat. */
+export function currentCombat() {
+  const c = game.combat;
+  return c?.started ? { id: c.id, round: c.round } : null;
+}
+
+/** The current combatant's actor, as every uuid it can be named by (a token's synthetic actor and its world actor). */
+function turnUuids(combat = game.combat) {
+  const c = combat?.combatant;
+  return [c?.actor?.uuid, c?.actorId ? `Actor.${c.actorId}` : null].filter(Boolean);
+}
+
+/** The boat's captain actor uuid, if one is aboard. */
+const captainOf = (sys) => (sys.roles ?? []).find((r) => r.role === "captain" && (sys.occupants ?? []).includes(r.uuid))?.uuid ?? null;
+
+/** Has the ship moved this combat round? */
+export const shipMoved = (boat, combat = currentCombat()) => thisRound(boat.getFlag(MODULE_ID, "shipMoved"), combat);
+
+/** Why Move is refused now, as an i18n key, or null. */
+export function shipMoveRefusal(boat) {
+  const combat = currentCombat();
+  return moveRefusal({
+    combat,
+    sunk: shipState(boat.system).key === "sunk",
+    hasCaptain: !!captainOf(boat.system),
+    captainTurn: isCaptainTurn(boat.system.roles, boat.system.occupants, turnUuids()),
+    moved: shipMoved(boat, combat),
+  });
+}
+
+/** Move: the ship moves near (double near when Fast) on its captain's turn; its siege weapons can't fire this round. */
+export async function moveShip(boat) {
+  const why = shipMoveRefusal(boat);
+  if (why) { ui.notifications?.warn(F(why, { name: boat.name })); return false; }
+  const combat = currentCombat();
+  await boat.setFlag(MODULE_ID, "shipMoved", { combatId: combat.id, round: combat.round });
+  await ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor: boat }),
+    content: `<p>${F(boat.system.properties?.fast ? "SDE.ship.chat.movesFast" : "SDE.ship.chat.moves", { name: esc(boat.name), feet: moveFeet(boat.system) })}</p>`,
+    flags: { [MODULE_ID]: { vehicleRoll: true } },
+  });
+  return true;
+}
+
+/** Sinking starts: 1d4 rounds (PGWR p.118). In combat the first round counts at the next round. */
+export async function beginSinking(boat, combat = currentCombat()) {
+  const roll = await new Roll("1d4").evaluate();
+  await roll.toMessage({
+    speaker: ChatMessage.getSpeaker({ actor: boat }),
+    flavor: `<strong>${F("SDE.boat.chat.beginsToSink", { name: esc(boat.name) })}</strong><br>${F("SDE.boat.chat.sinksIn", { rounds: roll.total })}`,
+    flags: { [MODULE_ID]: { vehicleRoll: true } },
+  });
+  await boat.update({
+    "system.sinking.active": true,
+    "system.sinking.roundsRemaining": roll.total,
+    [`flags.${MODULE_ID}.sinkTick`]: combat ? { combatId: combat.id, round: combat.round } : null,
+  });
+}
+
+/** One round of sinking, with its chat line; at 0 the ship is Sunk. `mark` records the combat round it counted. */
+export async function advanceSinking(boat, mark = null) {
+  const left = Math.max(0, Number(boat.system.sinking?.roundsRemaining ?? 0) - 1);
+  await boat.update({ "system.sinking.roundsRemaining": left, ...(mark ? { [`flags.${MODULE_ID}.sinkTick`]: mark } : {}) });
+  await ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor: boat }),
+    content: left > 0
+      ? `<p>${F("SDE.ship.chat.sinkingRound", { name: esc(boat.name), rounds: left })}</p>`
+      : `<p><strong>${F("SDE.boat.chat.fullySunk", { name: esc(boat.name) })}</strong></p>`,
+    flags: { [MODULE_ID]: { vehicleRoll: true } },
+  });
+}
+
+/**
+ * The boats in this fight: one whose occupants include a combatant, or whose
+ * party aboard (#602) has a member fighting.
+ */
+function boatsInFight(combat) {
+  const fighting = new Set(combat.combatants.flatMap((c) => [c.actor?.uuid, c.actorId ? `Actor.${c.actorId}` : null]).filter(Boolean));
+  const viaParty = new Set(Party.list()
+    .filter((p) => Party.members(p).some((u) => fighting.has(u)))
+    .map((p) => p.getFlag(MODULE_ID, ABOARD_FLAG)).filter(Boolean));
+  return game.actors.filter((a) => a.type === BOAT
+    && (viaParty.has(a.uuid) || (a.system.occupants ?? []).some((u) => fighting.has(u))));
+}
+
+async function onUpdateCombat(combat, changed) {
+  if (!isActiveGM() || !combat.started || !("round" in changed || "turn" in changed)) return;
+  const now = { id: combat.id, round: combat.round };
+  const boats = boatsInFight(combat);
+  // Sinking counts each new round, once (sinkingTick ignores a round already counted or a step back).
+  if ("round" in changed) {
+    for (const boat of boats) {
+      const tick = sinkingTick(boat.system.sinking, boat.getFlag(MODULE_ID, "sinkTick"), now);
+      if (tick) await advanceSinking(boat, tick.mark);
+    }
+  }
+  // The ship acts on its captain's turn: say so.
+  const turn = turnUuids(combat);
+  for (const boat of boats) {
+    if (shipState(boat.system).key === "sunk" || !isCaptainTurn(boat.system.roles, boat.system.occupants, turn)) continue;
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor: boat }),
+      content: `<p>${F("SDE.ship.chat.captainTurn", { name: esc(boat.name), captain: esc(combat.combatant?.name), feet: moveFeet(boat.system) })}</p>`,
+      flags: { [MODULE_ID]: { vehicleRoll: true } },
+    });
+  }
+}
+
+/** HP brought to 0, by any means (the sheet, a siege hit, a macro), starts the sinking. */
+async function onUpdateActor(actor, changes) {
+  if (actor.type !== BOAT || !isActiveGM() || changes?.system?.hp?.value === undefined) return;
+  if (startsSinking(actor.system)) await beginSinking(actor);
+}
+
+export function registerShipCombat() {
+  Hooks.on("updateCombat", (combat, changed) => { onUpdateCombat(combat, changed).catch((err) => console.error(`${MODULE_ID} | ship combat`, err)); });
+  Hooks.on("updateActor", (actor, changes) => { onUpdateActor(actor, changes).catch((err) => console.error(`${MODULE_ID} | ship sinking`, err)); });
+}

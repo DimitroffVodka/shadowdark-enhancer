@@ -64,6 +64,7 @@ function shipsNear(party) {
 async function shipAction(run) {
   const reply = await run(await import("../overland/overland.mjs"));
   if (!reply?.ok && reply?.error) ui.notifications?.warn(reply.error);
+  if (reply?.ok && reply.warning) ui.notifications?.warn(reply.warning);
 }
 /** The Downtime window's change hook (downtime-session.mjs HOOK_CHANGED), named here so the sheet need not load the session to listen. */
 const DOWNTIME_CHANGED = "sde.downtimeSessionChanged";

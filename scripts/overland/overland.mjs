@@ -59,6 +59,7 @@ import {
 import { PARTY_FLAG, extrasParties, joinExtras, placePartyToken, wearPartyHex } from "./hex-rules.mjs";
 import { Party, isNativeParty, isLegacyParty } from "../party/party.mjs";
 import { ABOARD_FLAG, ABOARD_HIDDEN_FLAG, mayBoard } from "../party/party-core.mjs";
+import { sailRefusal, unseaworthyCheck } from "../actors/ship-rules.mjs";
 import { chooseParty } from "./party-choice.mjs";
 import { isPartyDeployed } from "../party/party-movement.mjs";
 import { prepareCampNight, autoCampNight, finishCampNight, campOf, requestCamp, closeWaitingCamp } from "../camping/camping.mjs";
@@ -1674,6 +1675,9 @@ async function beginDay(data) {
   if (!METHODS.includes(method)) return { ok: false, error: t("SDE.overland.notify.unknown") };
   if (method === "sailing" && !read.boatUuid) return { ok: false, error: t("SDE.overland.notify.notAboard") };
   const boat = method === "sailing" ? boatActor(read.boatUuid) : null;
+  // A sunk ship, or one with Crew short of its 4+ trained crew, doesn't sail (PGWR p.118).
+  const unfit = boat ? sailRefusal(boat.system) : null;
+  if (unfit) return { ok: false, error: t(unfit, { name: boat.name }) };
   // The day's hexes: typed in Start day, else the boat's speed, else the rules data (#195).
   const typed = Math.trunc(Number(data.hexes));
   const base = typed > 0 ? typed : baseFor({ method, boatUuid: boat?.uuid ?? null });
@@ -1681,6 +1685,7 @@ async function beginDay(data) {
   // §5.1: the weather first, unless today's still holds; then the budget.
   _unpaid.clear();
   await rollWeatherHere(false);
+  if (boat && await stormAtSea(boat)) return { ok: false, error: t("SDE.ship.refuse.sunkSail", { name: boat.name }) };
   const now = game.time.worldTime;
   const pushed = typeof data.pushed === "boolean" ? data.pushed : _state.pace === "push";
   // As many checks by day and by night as the settings say at this dawn (#257); none: no dice.
@@ -1699,6 +1704,32 @@ async function beginDay(data) {
   await advanceTravel(now, "day");
   // That catch-up check can draw a creature: it waits, it does not stop the next day from opening.
   return { ok: true, encounter: !!_state.encounter || !!_state.pending };
+}
+
+/**
+ * Unseaworthy (PGWR p.118): a day that starts in a storm with the ship on the
+ * open sea rolls its cumulative 1:6 sinking chance, once per storm. A ship
+ * that founders is Sunk (0 HP, no rounds left); the GM takes it from there.
+ * @returns {Promise<boolean>} true when the ship sank
+ */
+async function stormAtSea(boat) {
+  if (!boat.system.properties?.unseaworthy) return false;
+  const weather = weatherHolds(_state.weather, game.time.worldTime) ? _state.weather : null;
+  const check = unseaworthyCheck({
+    unseaworthy: true, terrain: _state.hex?.terrain, weather,
+    storms: boat.getFlag(MODULE_ID, "storms") ?? null,
+  });
+  if (!check) return false;
+  const roll = await new Roll("1d6").evaluate();
+  const sinks = roll.total <= check.sinksOn;
+  await boat.setFlag(MODULE_ID, "storms", check.storms);
+  await roll.toMessage({
+    speaker: ChatMessage.getSpeaker({ actor: boat }),
+    flavor: `<strong>${esc(t("SDE.ship.chat.stormRoll", { name: boat.name, count: check.count, sinksOn: check.sinksOn }))}</strong><br>`
+      + esc(t(sinks ? "SDE.ship.chat.stormSinks" : "SDE.ship.chat.stormHolds", { name: boat.name })),
+  });
+  if (sinks) await boat.update({ "system.hp.value": 0, "system.sinking.active": true, "system.sinking.roundsRemaining": 0 });
+  return sinks;
 }
 
 /**
@@ -1908,6 +1939,7 @@ export function applyAction(data, user) {
         if (!isOwnParty(party)) return { ok: false, error: t("SDE.overland.notify.unknown") };
         if (!user.isGM && !party.testUserPermission(user, "OWNER")) return notPartyOwner(user);
         const aboard = aboardShip(party);
+        let warning = null;
         if (data.action === "board") {
           const ship = boatActor(data.boatUuid), scene = boardingScene(party, data.sceneId);
           if (!ship || ship.pack) return { ok: false, error: t("SDE.party.boat.notBoat") };
@@ -1918,6 +1950,9 @@ export function applyAction(data, user) {
           await party.setFlag(MODULE_ID, ABOARD_HIDDEN_FLAG, hide.map((tok) => tok.uuid));
           await party.setFlag(MODULE_ID, ABOARD_FLAG, ship.uuid);
           if (hide.length) await scene.updateEmbeddedDocuments("Token", hide.map((tok) => ({ _id: tok.id, hidden: true })));
+          // Boarding a ship that can't sail is allowed (it may be in port); boarding says why it won't sail.
+          const unfit = sailRefusal(ship.system);
+          if (unfit) warning = t(unfit, { name: ship.name });
         } else {
           const hid = party.getFlag(MODULE_ID, ABOARD_HIDDEN_FLAG) ?? [];
           await party.unsetFlag(MODULE_ID, ABOARD_FLAG);
@@ -1926,7 +1961,7 @@ export function applyAction(data, user) {
         }
         await dressPartyTokens(party);
         await methodFollows(party);
-        return { ok: true };
+        return warning ? { ok: true, warning } : { ok: true };
       }
       case "fastTravel": {
         if (!user.isGM) return { ok: false, error: t("SDE.overland.notify.fastGmOnly") };

@@ -28,6 +28,7 @@
 import { MODULE_ID } from "../shared/module-id.mjs";
 import { BoatDataModel } from "./boat-data-model.mjs";
 import { BoatSheet } from "./boat-sheet.mjs";
+import { registerShipCombat } from "./ship-combat.mjs";
 import { MountSheet } from "./mount-sheet.mjs";
 import { buildMountNpcModel, registerMountScores } from "./mount-scores.mjs";
 import { WarbandSheet } from "./warband-sheet.mjs";
@@ -100,6 +101,7 @@ export function registerActorTypes() {
     makeDefault: true,
     label: "SDE.sheet.boat",
   });
+  registerShipCombat();
 
   // ── Bastion: a place the party owns, its own model and sheet ───────────────
   registerBastion();
