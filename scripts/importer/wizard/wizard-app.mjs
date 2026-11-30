@@ -79,11 +79,15 @@ export async function runMapLegend(mapId, made) {
 export async function offerTerrainGuide(scenes) {
   if (!game.user?.isGM) return false;
   const [{ HEXMAP_FLAG }, { legendNamed }] = await Promise.all([import("../../hex-map/hex-map-flow.mjs"), import("../../hex-map/hex-legend-session.mjs")]);
-  const rows = scenes.flatMap((scene) => {
+  const found = scenes.flatMap((scene) => {
     const hex = HEX_MAPS.find((h) => h.id === scene?.getFlag(MODULE_ID, HEXMAP_FLAG));
     return hex && !legendNamed(scene) ? [{ id: hex.id, title: hex.title, sceneId: scene.id, pinned: scene.notes?.size ?? 0 }] : [];
   });
-  if (!rows.length) return false;
+  // Tags saved from another world on this server come first. A map that took them skips the guide once they named its Legend.
+  const sceneOf = (r) => scenes.find((s) => s.id === r.sceneId);
+  const taken = found.length ? await (await import("../../hex-map/saved-tags.mjs")).offerSavedTags(found.map((r) => ({ ...r, scene: sceneOf(r) }))) : new Set();
+  const rows = found.filter((r) => !taken.has(r.sceneId) || !legendNamed(sceneOf(r)));
+  if (!rows.length) return taken.size > 0;
   if (ImportWizardApp._instance) return !!(await ImportWizardApp.openTerrain(rows));   // says the guide is busy instead of asking first
   const yes = await foundry.applications.api.DialogV2.confirm({
     classes: ["sde-ui", "sde-dialog"],
