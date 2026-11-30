@@ -47,9 +47,10 @@ export async function terrainToName(mapId, sceneId) {
   const scene = game.scenes.get(sceneId);
   if (!scene) return false;
   if (mapId === "hex-wr") {
-    await scene.view();   // the A0's own "make it playable?" question stays quiet while this window is open (a0-prompt.mjs)
+    await (await import("../../hex-map/sampler.mjs")).viewLoaded(scene);   // the A0's own "make it playable?" question stays quiet while this window is open (a0-prompt.mjs)
     const made = await (await import("../../hex-map/hex-tagger-app.mjs")).HexTaggerApp.makePlayable({ quiet: true });
-    return made ? made.legend : false;
+    if (made) return made.legend;
+    // It could not run (the picture never reached the canvas): the Terrain page still comes, rather than nothing.
   }
   const { legendNamed } = await import("../../hex-map/hex-legend-session.mjs");
   return !legendNamed(scene);
@@ -64,8 +65,13 @@ export async function terrainToName(mapId, sceneId) {
  */
 export async function runMapLegend(mapId, made) {
   if (!made.sceneId || made.status === "packed") return false;
-  if (made.status === "ready") return terrainToName(mapId, made.sceneId);
   const scene = game.scenes.get(made.sceneId);
+  if (made.status === "ready") {
+    // Tags saved from another world on this server are offered first, as offerTerrainGuide does for Import and Load.
+    const title = HEX_MAPS.find((h) => h.id === mapId)?.title ?? scene?.name;
+    if (scene) await (await import("../../hex-map/saved-tags.mjs")).offerSavedTags([{ scene, title }]);
+    return terrainToName(mapId, made.sceneId);
+  }
   const { legendNamed } = await import("../../hex-map/hex-legend-session.mjs");
   return !!scene && !legendNamed(scene);
 }
@@ -215,7 +221,7 @@ export class ImportWizardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       openLegend: async (sceneId) => {
         const scene = game.scenes.get(sceneId);
         if (!scene) return;
-        await scene.view();
+        await (await import("../../hex-map/sampler.mjs")).viewLoaded(scene);
         (await import("../../hex-map/hex-tagger-app.mjs")).HexTaggerApp.open({ legend: true });
       },
       // The Done page's Monster art card: the Token Art manager's own discovery and Apply, so the two cannot disagree.
@@ -228,7 +234,7 @@ export class ImportWizardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       openBrush: async (sceneId) => {
         const scene = game.scenes.get(sceneId);
         if (!scene) return;
-        await scene.view();
+        await (await import("../../hex-map/sampler.mjs")).viewLoaded(scene);
         (await import("../../hex-map/hex-brush-app.mjs")).HexBrushApp.open();
       },
       close: () => app._leave(),

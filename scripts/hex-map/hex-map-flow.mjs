@@ -354,7 +354,7 @@ async function a0Scene(file, name, { mapId = "", quiet = false, staged = false }
   const data = alignedSceneData({ name, src, imageW: width, imageH: height, lat, firstNum, cols: bounds.cols, rows: bounds.rows, rowsLowered: bounds.rowsLowered, mapId });
   const scene = await Scene.create(data);
   if (!quiet) ui.notifications?.info(t("SDE.hexMap.notify.sceneCreated", { name: scene.name, cols: bounds.cols, rows: bounds.rows, size: data.grid.size }));
-  await scene.view();
+  await (await import("./sampler.mjs")).viewLoaded(scene);
   if (staged) {
     const { pinned, journals } = await pinBookKey(mapId, scene);
     return { status: "ready", scene, legend: false, pinned, journals };
@@ -459,7 +459,7 @@ export async function hexMapFromFile(files, { name, mapId = "", firstNum = "0000
       const src = await uploadMap(file);
       const scene = await Scene.create(sceneDataFromAnswer({ name, src, imageW, imageH, answer, mapId }));
       if (!auto) ui.notifications?.info(t("SDE.hexMap.notify.sceneCreated", { name: scene.name, cols: answer.cols, rows: answer.rows, size: scene.grid.size }));
-      await scene.view();
+      await (await import("./sampler.mjs")).viewLoaded(scene);
       const { pinned, journals } = await pinBookKey(mapId, scene);
       if (!auto) (await import("./hex-tagger-app.mjs")).HexTaggerApp.open({ legend: true });
       return { status: "ready", scene, legend: !staged, pinned, journals };
@@ -489,7 +489,7 @@ export async function hexMapFromFile(files, { name, mapId = "", firstNum = "0000
     const data = sceneDataFromAnswer({ name, src, imageW, imageH, answer, mapId });
     const scene = await Scene.create(data);
     if (!auto) ui.notifications?.info(t("SDE.hexMap.notify.sceneCreated", { name: scene.name, cols: answer.cols, rows: answer.rows, size: data.grid.size }));
-    await scene.view();
+    await (await import("./sampler.mjs")).viewLoaded(scene);
     const { pinned, journals } = await pinBookKey(mapId, scene);
     // Run by hand, the tagger opens on the Legend; run by the wizard, the Done page offers it once for every map.
     if (!auto) (await import("./hex-tagger-app.mjs")).HexTaggerApp.open({ legend: true });
