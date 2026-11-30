@@ -177,14 +177,14 @@ start on the boat's deck.
 
 When the party is aboard a ship (boarded from the [party sheet](Party.md)), the
 deck is that ship's, by its boat type (PGWR p.118): a Raft, Canoe or Rowboat
-fights on a rowboat, a Longboat on a longship, a Sailboat, Sloop, Junk or Galleon
-on a galleon. The water is the hex's when a map has that deck on that water; the
-library has four water maps (a rowboat on the river and on the lake, a galleon on
-the ocean, a longship on arctic sea), so otherwise the ship's deck comes on the
-water its map has, open water before the river. The NPC actors in the ship's
-Passengers tab stand on deck after the characters, as friendly tokens; anyone
-aboard without an actor stays off the map. A party not aboard a ship gets the
-terrain's default below. A map you pick yourself is always the one used.
+fights on a rowboat, a Longboat on a longship, a Sailboat, Sloop, Junk or
+Galleon on a galleon. The water is the hex's: every deck has a map on every
+water, except that there is no galleon on the river (it would fill the river
+from bank to bank), so a galleon on a river hex fights on the open sea. The NPC
+actors in the ship's Passengers tab stand on deck after the characters, as
+friendly tokens; anyone aboard without an actor stays off the map. A party not
+aboard a ship gets the terrain's default below. A map you pick yourself is
+always the one used.
 
 ### A default for each terrain
 

@@ -121,6 +121,13 @@ Built maps:
 | Calm lake (rowboat) | [River & Water Assets](https://2minutetabletop.com/product/river-and-water-assets/), [Ocean Surface Assets](https://2minutetabletop.com/product/ocean-surface-assets/), [Rowboat](https://2minutetabletop.com/product/rowboat/) | Ross McConnell |
 | Open sea (galleon) | [Ocean Water Textures](https://2minutetabletop.com/product/ocean-water-textures/), [Ocean Surface Assets](https://2minutetabletop.com/product/ocean-surface-assets/), [The Galleon](https://2minutetabletop.com/product/galleon-ship/) | Ross McConnell |
 | Ice floes (longship) | [Ocean Water Textures](https://2minutetabletop.com/product/ocean-water-textures/), [Snowy Winter Assets](https://2minutetabletop.com/product/snowy-winter-assets/), [Viking Longship](https://2minutetabletop.com/product/viking-longship/) | Ross McConnell |
+| Open sea (rowboat) | [Ocean Water Textures](https://2minutetabletop.com/product/ocean-water-textures/), [Ocean Surface Assets](https://2minutetabletop.com/product/ocean-surface-assets/), [Rowboat](https://2minutetabletop.com/product/rowboat/) | Ross McConnell |
+| Open sea (longship) | [Ocean Water Textures](https://2minutetabletop.com/product/ocean-water-textures/), [Ocean Surface Assets](https://2minutetabletop.com/product/ocean-surface-assets/), [Viking Longship](https://2minutetabletop.com/product/viking-longship/) | Ross McConnell |
+| Ice floes (rowboat) | [Ocean Water Textures](https://2minutetabletop.com/product/ocean-water-textures/), [Snowy Winter Assets](https://2minutetabletop.com/product/snowy-winter-assets/), [Rowboat](https://2minutetabletop.com/product/rowboat/) | Ross McConnell |
+| Ice floes (galleon) | [Ocean Water Textures](https://2minutetabletop.com/product/ocean-water-textures/), [Snowy Winter Assets](https://2minutetabletop.com/product/snowy-winter-assets/), [The Galleon](https://2minutetabletop.com/product/galleon-ship/) | Ross McConnell |
+| Calm lake (longship) | [River & Water Assets](https://2minutetabletop.com/product/river-and-water-assets/), [Ocean Surface Assets](https://2minutetabletop.com/product/ocean-surface-assets/), [Viking Longship](https://2minutetabletop.com/product/viking-longship/) | Ross McConnell |
+| Calm lake (galleon) | [River & Water Assets](https://2minutetabletop.com/product/river-and-water-assets/), [Ocean Surface Assets](https://2minutetabletop.com/product/ocean-surface-assets/), [The Galleon](https://2minutetabletop.com/product/galleon-ship/) | Ross McConnell |
+| River (longship) | [Endless River](https://2minutetabletop.com/product/endless-river/), [Viking Longship](https://2minutetabletop.com/product/viking-longship/) | Ross McConnell |
 
 Pack maps:
 

@@ -120,6 +120,13 @@ const LABEL = {
   "lake-calm": "SDE.encounterMaps.map.lakeCalm",
   "ocean-open-sea": "SDE.encounterMaps.map.oceanOpenSea",
   "arctic-sea-ice-floes": "SDE.encounterMaps.map.arcticSeaIceFloes",
+  "ocean-rowboat": "SDE.encounterMaps.map.oceanRowboat",
+  "ocean-longship": "SDE.encounterMaps.map.oceanLongship",
+  "arctic-sea-rowboat": "SDE.encounterMaps.map.arcticSeaRowboat",
+  "arctic-sea-galleon": "SDE.encounterMaps.map.arcticSeaGalleon",
+  "lake-longship": "SDE.encounterMaps.map.lakeLongship",
+  "lake-galleon": "SDE.encounterMaps.map.lakeGalleon",
+  "river-longship": "SDE.encounterMaps.map.riverLongship",
   "desert-dunes": "SDE.encounterMaps.map.desertDunes",
   "salt-flat": "SDE.encounterMaps.map.saltFlat",
   "forest-woods-camp": "SDE.encounterMaps.map.forestWoodsCamp",
@@ -182,10 +189,18 @@ const built = (id, terrains, sources, more = {}) => entry(id, {
 });
 
 /**
- * The built day maps. The four water maps carry the boat's deck as the party
+ * The built day maps. The water maps carry the boat's deck as the party
  * zone, so the party starts aboard: only the stretch where every whole square is
  * deck, because the hull tapers to a point at both ends and the lake boat sits
  * tilted, so a longer zone would put tokens on the water.
+ *
+ * Each deck has a map on every water (#602), so a party aboard a ship fights on
+ * its own deck on the hex's water. The first four are the originals; the rest
+ * are their water with the boat lifted off and another of the three decks set
+ * down at the place, angle and scale it has on its own map, so each deck keeps
+ * its zone (the river's longship sits 700 px higher, on the river's middle line,
+ * and one square left of centre, clear of a fallen log). The river has no
+ * galleon: its beam of over 6 squares would fill the 7-square river from bank to bank.
  */
 const BUILT = [
   built("forest-woods", ["forest"], [FOREST_FLOOR, FOREST_TREETOP]),
@@ -204,12 +219,28 @@ const BUILT = [
   // 6x2 squares amidships.
   built("lake-calm", ["lake"], [RIVER_AND_WATER, OCEAN_SURFACE, ROWBOAT],
     { party: [1700, 1400, 2300, 1600], boat: true, deck: "rowboat" }),
-  // 14x4 squares: the main deck, under the sails.
+  // 13x4 squares of deck amidships; a 14th column's bottom square is over a third water where the bow narrows.
+  // The galleon is drawn without its sails, which hid the deck the fight is on.
   built("ocean-open-sea", ["ocean"], [OCEAN_TEXTURES, OCEAN_SURFACE, GALLEON],
-    { party: [1100, 1300, 2500, 1700], boat: true, deck: "galleon" }),
+    { party: [1100, 1300, 2400, 1700], boat: true, deck: "galleon" }),
   // 9x2 squares in the longship's waist.
   built("arctic-sea-ice-floes", ["arctic_sea"], [OCEAN_TEXTURES, SNOWY_WINTER, LONGSHIP],
     { party: [1500, 1400, 2400, 1600], boat: true, deck: "longship" }),
+  // The same three decks on the other waters, after each water's own boat so it stays the default.
+  built("ocean-rowboat", ["ocean"], [OCEAN_TEXTURES, OCEAN_SURFACE, ROWBOAT],
+    { party: [1700, 1400, 2300, 1600], boat: true, deck: "rowboat" }),
+  built("ocean-longship", ["ocean"], [OCEAN_TEXTURES, OCEAN_SURFACE, LONGSHIP],
+    { party: [1500, 1400, 2400, 1600], boat: true, deck: "longship" }),
+  built("arctic-sea-rowboat", ["arctic_sea"], [OCEAN_TEXTURES, SNOWY_WINTER, ROWBOAT],
+    { party: [1700, 1400, 2300, 1600], boat: true, deck: "rowboat" }),
+  built("arctic-sea-galleon", ["arctic_sea"], [OCEAN_TEXTURES, SNOWY_WINTER, GALLEON],
+    { party: [1100, 1300, 2400, 1700], boat: true, deck: "galleon" }),
+  built("lake-longship", ["lake"], [RIVER_AND_WATER, OCEAN_SURFACE, LONGSHIP],
+    { party: [1500, 1400, 2400, 1600], boat: true, deck: "longship" }),
+  built("lake-galleon", ["lake"], [RIVER_AND_WATER, OCEAN_SURFACE, GALLEON],
+    { party: [1100, 1300, 2400, 1700], boat: true, deck: "galleon" }),
+  built("river-longship", ["river"], [ENDLESS_RIVER, LONGSHIP],
+    { width: 4400, height: 1600, party: [1500, 700, 2400, 900], boat: true, deck: "longship" }),
   built("desert-dunes", ["desert"], [DESERT_ASSETS]),
   built("salt-flat", ["salt_flat"], [DESERT_ASSETS]),
 ];
@@ -327,7 +358,8 @@ export const deckFor = (boatType) => DECKS[String(boatType ?? "").trim().toLower
 
 /**
  * The water map for a party aboard a ship (#602): the deck is the ship's, the water the hex's. A deck the
- * library has on that water is it; otherwise that deck on whatever water the library has it on. Null for no deck.
+ * library has on that water is it; otherwise that deck on whatever water the library has it on, which is only a
+ * galleon on a river (it would fill the river bank to bank): it fights on the open sea. Null for no deck.
  */
 export function deckMap(deck, terrain) {
   const decks = ENCOUNTER_MAPS.filter((m) => m.variant === "day" && m.deck === deck);

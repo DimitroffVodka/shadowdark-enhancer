@@ -301,8 +301,16 @@ const GROUND = {
   "swamp-bog": [[700, 1500, 2400, 2100], [2500, 1900, 3200, 2400]],  // dry ground between the pools (the shared patch is half pool); south-east of the right pool, the foes'
   "river-rowboat": [[1900, 700, 2400, 900]],             // the boats: the stretch where every square is deck
   "lake-calm": [[1700, 1400, 2300, 1600]],
-  "ocean-open-sea": [[1100, 1300, 2500, 1700]],
+  "ocean-open-sea": [[1100, 1300, 2400, 1700]],
   "arctic-sea-ice-floes": [[1500, 1400, 2400, 1600]],
+  // The same decks on the other waters: each boat set down where it sits on its own map, so the same squares are deck.
+  "ocean-rowboat": [[1700, 1400, 2300, 1600]],
+  "arctic-sea-rowboat": [[1700, 1400, 2300, 1600]],
+  "ocean-longship": [[1500, 1400, 2400, 1600]],
+  "lake-longship": [[1500, 1400, 2400, 1600]],
+  "river-longship": [[1500, 700, 2400, 900]],             // 700 px higher, on the river's middle line
+  "arctic-sea-galleon": [[1100, 1300, 2400, 1700]],
+  "lake-galleon": [[1100, 1300, 2400, 1700]],
   "forest-woods-camp": CAMP,
   "forest-road-camp": [[1300, 1700, 2700, 2600]],        // below the road
   "grassland-open-camp": CAMP,
@@ -611,9 +619,16 @@ describe("decks (#602)", () => {
     assert.equal(deckMap("rowboat", "river").id, "river-rowboat");
     assert.equal(deckMap("longship", "arctic_sea").id, "arctic-sea-ice-floes");
     assert.equal(deckMap("galleon", "ocean").id, "ocean-open-sea");
-    assert.equal(deckMap("galleon", "arctic_sea").deck, "galleon", "a galleon on arctic sea is still a galleon's deck");
-    assert.equal(deckMap("rowboat", "arctic_sea").id, "lake-calm", "a canoe at sea: open water, not a river's banks");
+    assert.equal(deckMap("galleon", "arctic_sea").id, "arctic-sea-galleon");
+    assert.equal(deckMap("rowboat", "arctic_sea").id, "arctic-sea-rowboat");
+    assert.equal(deckMap("galleon", "river").id, "ocean-open-sea", "a galleon would fill the river bank to bank: open water, not a river's banks");
     assert.equal(deckMap(null, "lake"), null);
+    for (const water of WATER_TERRAINS) {
+      for (const deck of ["rowboat", "longship", "galleon"]) {
+        if (water === "river" && deck === "galleon") continue;
+        assert.ok(deckMap(deck, water).terrains.includes(water), `${deck} on ${water} has a map of its own`);
+      }
+    }
     for (const m of ENCOUNTER_MAPS.filter((x) => x.boat)) assert.ok(["rowboat", "longship", "galleon"].includes(m.deck), `${m.id} names its deck`);
   });
 });
