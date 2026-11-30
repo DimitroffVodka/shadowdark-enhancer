@@ -219,7 +219,7 @@ const BUILT = [
   // 6x2 squares amidships.
   built("lake-calm", ["lake"], [RIVER_AND_WATER, OCEAN_SURFACE, ROWBOAT],
     { party: [1700, 1400, 2300, 1600], boat: true, deck: "rowboat" }),
-  // 14x4 squares: the main deck, under the sails.
+  // 14x4 squares of deck amidships. The galleon is drawn without its sails, which hid the deck the fight is on.
   built("ocean-open-sea", ["ocean"], [OCEAN_TEXTURES, OCEAN_SURFACE, GALLEON],
     { party: [1100, 1300, 2500, 1700], boat: true, deck: "galleon" }),
   // 9x2 squares in the longship's waist.
