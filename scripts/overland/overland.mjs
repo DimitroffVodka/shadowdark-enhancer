@@ -53,12 +53,12 @@ import {
   defaultOverlandState, normalizeOverlandState, startTravel, setHex, setAutoGoal as setAutoGoalState, recordForage,
   pickTravelToken, forageRefusal, setWeather, weatherHolds, weatherAdvantage, weatherFormula,
   weatherFromRoll, harshToday, WEATHER_RULES, METHODS, openDay, spendMove, priceMove, moveVerdict, hexCost,
-  dayChecks, dueChecks, markCheck, passChecks, setPending, setEncounter, forageDC, closeDay, planRations, partyMethod, setPace, switchMethod,
+  dayChecks, dueChecks, markCheck, passChecks, setPending, setEncounter, forageDC, closeDay, planRations, partyMethod, setPace, switchMethod, bounceReason,
   checkSettings, encounterChance, checkHalf, makeCampState, campEndAt, campLightsOut, interruptRest, walkMs, walkSlices, lapseMs, WALK_SLICE_MS,
 } from "./overland-state-core.mjs";
 import { PARTY_FLAG, extrasParties, joinExtras, placePartyToken, wearPartyHex } from "./hex-rules.mjs";
 import { Party, isNativeParty, isLegacyParty } from "../party/party.mjs";
-import { ABOARD_FLAG, mayBoard } from "../party/party-core.mjs";
+import { ABOARD_FLAG, ABOARD_HIDDEN_FLAG, mayBoard } from "../party/party-core.mjs";
 import { chooseParty } from "./party-choice.mjs";
 import { isPartyDeployed } from "../party/party-movement.mjs";
 import { prepareCampNight, autoCampNight, finishCampNight, campOf, requestCamp, closeWaitingCamp } from "../camping/camping.mjs";
@@ -341,11 +341,24 @@ function cellsOn(scene, party, ship) {
   return { party: cells(party.id), ship: cells(ship.id), near };
 }
 
-/** The scene a board or disembark reads: the travel token's when this party travels, else the one the asker looks at. */
-function boardingScene(party, sceneId) {
-  const travel = travelParty()?.id === party.id ? fromUuidSync(_state.tokenUuid ?? "")?.parent : null;
-  return travel ?? game.scenes?.get(sceneId ?? "") ?? null;
+/** The travel token's scene when this party travels, else null. */
+const travelSceneOf = (party) => (travelParty()?.id === party.id ? fromUuidSync(_state.tokenUuid ?? "")?.parent ?? null : null);
+
+/** The scene boarding reads: the travel token's when this party travels, else the one the asker looks at. */
+const boardingScene = (party, sceneId) => travelSceneOf(party) ?? game.scenes?.get(sceneId ?? "") ?? null;
+
+/**
+ * The scene the ship lands on at Disembark: the one holding the party token. The travel token's when this party
+ * travels, else the asker's if the party is on it, else any scene with a party token; null when there is none.
+ */
+function landingScene(party, sceneId) {
+  const holds = (scene) => !!scene?.tokens?.some((tok) => tok.actorId === party.id);
+  const viewed = game.scenes?.get(sceneId ?? "");
+  return travelSceneOf(party) ?? (holds(viewed) ? viewed : game.scenes?.find(holds) ?? null);
 }
+
+/** A token uuid as its document, or null (gone, or unreadable). */
+const tokenAt = (uuid) => { try { return fromUuidSync(uuid) ?? null; } catch { return null; } };
 
 /** The party's tokens on hex maps wear the ship's art while aboard, their own standard ashore (wearPartyHex reads the flag). */
 async function dressPartyTokens(party) {
@@ -354,13 +367,20 @@ async function dressPartyTokens(party) {
   }
 }
 
-/** The ship goes ashore with the party (#602): its token, visible, on the party's hex; a ship with no token here gets one. */
-async function landShip(scene, party, ship) {
-  const at = scene?.tokens.find((tok) => tok.actorId === party.id);
-  if (!at) return;
+/**
+ * The ship goes ashore with the party (#602): its token, visible, on the party's hex of `scene` (the one boarding
+ * hid there, else one already there, else a new one). A token boarding hid on another scene is the ship before it
+ * sailed: it is taken down, so the ship is in one place. With no party token anywhere, what boarding hid comes back
+ * where it was. `hid`: the token uuids boarding recorded.
+ */
+async function landShip(scene, party, ship, hid) {
+  const hidden = hid.map(tokenAt).filter((tok) => tok?.actorId === ship.id);
+  const at = scene?.tokens.find((tok) => tok.actorId === party.id) ?? null;
+  if (!at) { for (const tok of hidden) await tok.update({ hidden: false }); return; }
+  const own = hidden.find((tok) => tok.parent === scene) ?? scene.tokens.find((tok) => tok.actorId === ship.id) ?? null;
+  for (const tok of hidden) if (tok !== own) await tok.delete();
   const center = at.getCenterPoint();
   const place = (w, h) => ({ x: Math.round(center.x - (w * scene.grid.sizeX) / 2), y: Math.round(center.y - (h * scene.grid.sizeY) / 2) });
-  const own = scene.tokens.find((tok) => tok.actorId === ship.id);
   if (own) return own.update({ ...place(own.width, own.height), hidden: false }, { animate: false });
   const doc = await ship.getTokenDocument({ hidden: false });
   await scene.createEmbeddedDocuments("Token", [{ ...doc.toObject(), ...place(doc.width, doc.height) }]);
@@ -742,16 +762,18 @@ export async function fastTravel(goal) {
 }
 
 /**
- * Start a travel day now (GM), with its method and push, and a boat actor when
- * sailing aboard one. The weather is rolled first unless today's still holds.
- * The day's hexes are `hexes` when given, else the boat's speed, else the
- * rules data's hexes per day. A GM who isn't the active GM is forwarded there.
- * @param {{method?:string, pushed?:boolean, boatUuid?:string|null, hexes?:number|null}} [options]
+ * Start a travel day now (GM), with its method and push. The weather is rolled
+ * first unless today's still holds. A party aboard a ship sails whatever
+ * `method` says, and sailing is refused to one that isn't (#602); the ship is
+ * the party's own, so a `boatUuid` given here (before #602) is ignored. The
+ * day's hexes are `hexes` when given, else the ship's speed, else the rules
+ * data's hexes per day. A GM who isn't the active GM is forwarded there.
+ * @param {{method?:string, pushed?:boolean, hexes?:number|null}} [options]
  * @returns {Promise<{ok:true}|{ok:false, error:string}>}
  */
-export async function startDay({ method = null, pushed = null, boatUuid = null, hexes = null } = {}) {
+export async function startDay({ method = null, pushed = null, hexes = null } = {}) {
   if (!game.user?.isGM) return { ok: false, error: t("SDE.overland.notify.dayGmOnly") };
-  const data = { action: "startDay", method, pushed: typeof pushed === "boolean" ? pushed : null, boatUuid: boatUuid || null, hexes: Number(hexes) || null };
+  const data = { action: "startDay", method, pushed: typeof pushed === "boolean" ? pushed : null, hexes: Number(hexes) || null };
   return isActiveGM() ? applyAction(data, game.user) : queryActiveGM(OVERLAND_QUERY, data, { label: t("SDE.overland.relayLabel") });
 }
 
@@ -865,23 +887,21 @@ export async function openCampChoices() {
  */
 export async function askDay() {
   const read = partyReading();
-  const boats = game.actors.filter((a) => a.type === BOAT_TYPE);
+  // Sailing is the party's being aboard a ship (#602), not a choice here: aboard, it is the only method; ashore, not one.
+  const methods = read.boatUuid ? ["sailing"] : METHODS.filter((m) => m !== "sailing");
   const perDay = game.shadowdarkEnhancer?.rules?.hexesPerDay;
   const known = METHODS.map((m) => [m, Number(perDay?.(m))]).filter(([, n]) => n > 0)
     .map(([m, n]) => `${t(METHOD_NAME[m])} ${n}`);
   const option = (value, label, selected) => `<option value="${esc(value)}"${selected ? " selected" : ""}>${esc(label)}</option>`;
   const content = `
     <div class="form-group"><label>${esc(t("SDE.overland.day.method"))}</label>
-      <select name="method">${METHODS.map((m) => option(m, t(METHOD_NAME[m]), m === read.method)).join("")}</select></div>
+      <select name="method">${methods.map((m) => option(m, t(METHOD_NAME[m]), m === read.method)).join("")}</select></div>
     <div class="form-group"><label>${esc(t("SDE.overland.day.hexes"))}</label>
       <input type="number" name="hexes" min="1" step="1" placeholder="${esc(t("SDE.overland.day.hexesFromRules"))}"></div>
     <p class="hint">${esc(known.length ? t("SDE.overland.day.hexesKnown", { list: known.join(", ") }) : t("SDE.overland.day.hexesUnknown"))}</p>
     ${known.length ? "" : `<p><button type="button" data-sde-rules-open><i class="fa-solid fa-scroll"></i> ${esc(t("SDE.rulesData.openStep"))}</button></p>`}
     <div class="form-group"><label>${esc(t("SDE.overland.day.pushed"))}</label><input type="checkbox" name="pushed"${_state.pace === "push" ? " checked" : ""}></div>
-    <p class="hint">${esc(t("SDE.overland.day.pushedHint"))}</p>
-    ${boats.length ? `<div class="form-group"><label>${esc(t("SDE.overland.day.boat"))}</label>
-      <select name="boatUuid">${option("", t("SDE.overland.day.noBoat"), !read.boatUuid)}${
-  boats.map((b) => option(b.uuid, b.name, b.uuid === read.boatUuid)).join("")}</select></div>` : ""}`;
+    <p class="hint">${esc(t("SDE.overland.day.pushedHint"))}</p>`;
   return foundry.applications.api.DialogV2.prompt({
     classes: ["sde-ui", "sde-dialog"],
     window: { title: t("SDE.overland.day.title") },
@@ -890,7 +910,7 @@ export async function askDay() {
       label: t("SDE.overland.startDay"),
       callback: (event, button) => {
         const f = button.form.elements;
-        return { method: f.method.value, pushed: f.pushed.checked, boatUuid: f.boatUuid?.value || null, hexes: Number(f.hexes.value) || null };
+        return { method: f.method.value, pushed: f.pushed.checked, hexes: Number(f.hexes.value) || null };
       },
     },
     render: (_event, dialog) => dialog.element.querySelector("[data-sde-rules-open]")?.addEventListener("click", () => openRulesStep()),
@@ -1075,7 +1095,7 @@ function costToday(opts = {}) {
       from: stands(from).hex,
       stormy: opts.stormy ?? s.stormy,
       harsh: opts.harsh ?? !!s.harsh,
-      boat: s.method === "sailing", atMost,
+      boat: opts.boat ?? s.method === "sailing", atMost,
     });
   };
 }
@@ -1094,10 +1114,16 @@ function refusalText(why, { cost, blocked }) {
   if (why === "noDay") return t("SDE.overland.notify.noDay");
   if (why === "pending") return t("SDE.overland.notify.pending");
   if (why === "impassable") {
-    // Closed in calm weather too (water on foot, land under sail, lava): not today's storm.
-    const ground = !Number.isFinite(costToday({ stormy: false, harsh: false })(blocked, null) ?? 1);
+    // Closed in calm weather too: not today's storm. Water on foot needs a ship, land under sail needs Disembark,
+    // and ground no ship crosses either (lava) is simply impassable.
+    const calm = (boat) => Number.isFinite(costToday({ stormy: false, harsh: false, boat })(blocked, null) ?? 1);
     const data = { num: blocked?.num ?? "", terrain: blocked?.terrain ?? "" };
-    return ground ? t("SDE.overland.notify.impassableGround", data) : t("SDE.overland.notify.impassable", data);
+    switch (bounceReason(_state.method === "sailing", calm)) {
+      case "land": return t("SDE.overland.notify.impassableLand", data);
+      case "water": return t("SDE.overland.notify.impassableWater", data);
+      case "ground": return t("SDE.overland.notify.impassableGround", data);
+      default: return t("SDE.overland.notify.impassable", data);
+    }
   }
   return t("SDE.overland.notify.bounce", { cost, left: Math.max(0, _state.budget - _state.spent), budget: _state.budget });
 }
@@ -1641,11 +1667,13 @@ export function dawnWeather({ crossed } = {}) {
  */
 async function beginDay(data) {
   await syncMembers();
-  // The method and boat as given, else read from the party; the push as given, else the standing pace (#257).
+  // The method as given, else read from the party; the push as given, else the standing pace (#257).
+  // Aboard a ship the party sails, and only aboard (#602): the ship is the party's own link, never one named here.
   const read = partyReading();
-  const method = data.method ?? read.method;
+  const method = read.boatUuid ? "sailing" : data.method ?? read.method;
   if (!METHODS.includes(method)) return { ok: false, error: t("SDE.overland.notify.unknown") };
-  const boat = method === "sailing" ? boatActor(data.boatUuid ?? (data.method ? null : read.boatUuid)) : null;
+  if (method === "sailing" && !read.boatUuid) return { ok: false, error: t("SDE.overland.notify.notAboard") };
+  const boat = method === "sailing" ? boatActor(read.boatUuid) : null;
   // The day's hexes: typed in Start day, else the boat's speed, else the rules data (#195).
   const typed = Math.trunc(Number(data.hexes));
   const base = typed > 0 ? typed : baseFor({ method, boatUuid: boat?.uuid ?? null });
@@ -1879,18 +1907,22 @@ export function applyAction(data, user) {
         const party = game.actors.get(data.partyId ?? "");
         if (!isOwnParty(party)) return { ok: false, error: t("SDE.overland.notify.unknown") };
         if (!user.isGM && !party.testUserPermission(user, "OWNER")) return notPartyOwner(user);
-        const scene = boardingScene(party, data.sceneId), aboard = aboardShip(party);
+        const aboard = aboardShip(party);
         if (data.action === "board") {
-          const ship = boatActor(data.boatUuid);
+          const ship = boatActor(data.boatUuid), scene = boardingScene(party, data.sceneId);
           if (!ship || ship.pack) return { ok: false, error: t("SDE.party.boat.notBoat") };
           if (aboard) return { ok: false, error: t("SDE.party.boat.alreadyAboard", { boat: aboard.name }) };
           if (!mayBoard(cellsOn(scene, party, ship))) return { ok: false, error: t("SDE.party.boat.tooFar", { boat: ship.name }) };
+          // The ship's tokens here go out of sight, and the party remembers which, so Disembark brings back exactly those.
+          const hide = (scene?.tokens ?? []).filter((tok) => tok.actorId === ship.id && !tok.hidden);
+          await party.setFlag(MODULE_ID, ABOARD_HIDDEN_FLAG, hide.map((tok) => tok.uuid));
           await party.setFlag(MODULE_ID, ABOARD_FLAG, ship.uuid);
-          const hide = (scene?.tokens ?? []).filter((tok) => tok.actorId === ship.id && !tok.hidden).map((tok) => ({ _id: tok.id, hidden: true }));
-          if (hide.length) await scene.updateEmbeddedDocuments("Token", hide);
+          if (hide.length) await scene.updateEmbeddedDocuments("Token", hide.map((tok) => ({ _id: tok.id, hidden: true })));
         } else {
+          const hid = party.getFlag(MODULE_ID, ABOARD_HIDDEN_FLAG) ?? [];
           await party.unsetFlag(MODULE_ID, ABOARD_FLAG);
-          if (aboard) await landShip(scene, party, aboard);
+          await party.unsetFlag(MODULE_ID, ABOARD_HIDDEN_FLAG);
+          if (aboard) await landShip(landingScene(party, data.sceneId), party, aboard, hid);
         }
         await dressPartyTokens(party);
         await methodFollows(party);

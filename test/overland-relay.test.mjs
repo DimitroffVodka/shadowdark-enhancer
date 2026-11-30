@@ -222,11 +222,20 @@ test("the GM starts a travel day: the weather first, then the budget and the rat
   assert.equal(cards.length, 3, "only the day's line");
 });
 
-test("a travel day aboard a boat actor takes the boat's speed", async () => {
+test("a travel day aboard a ship takes its speed; sailing is refused to a party that isn't aboard (#602)", async () => {
   travellingDay();
-  globalThis.fromUuidSync = (uuid) => (uuid === "Actor.boat" ? { uuid, type: BOAT_TYPE, name: "Gull", system: { speed: 3 } } : null);
+  const boat = { uuid: "Actor.boat", type: BOAT_TYPE, name: "Gull", system: { speed: 3 } };
+  const crew = { id: "crew", type: "NPC", flags: { "shadowdark-enhancer": { party: true, aboard: null } }, getFlag(_m, k) { return this.flags["shadowdark-enhancer"][k]; } };
+  stored.overlandState = { ...stored.overlandState, tokenUuid: "Scene.s.Token.crew" };
+  registerOverland();
+  globalThis.fromUuidSync = (uuid) => ({ "Actor.boat": boat, "Scene.s.Token.crew": { actor: crew } })[uuid] ?? null;
   dice.push(3);
-  await applyAction({ action: "startDay", method: "sailing", boatUuid: "Actor.boat" }, gm);
+  const refused = await applyAction({ action: "startDay", method: "sailing", boatUuid: "Actor.boat" }, gm);
+  assert.equal(refused.ok, false, "naming a ship doesn't put anyone aboard it");
+  assert.equal(stored.overlandState.day ?? null, null);
+  crew.flags["shadowdark-enhancer"].aboard = "Actor.boat";
+  await applyAction({ action: "startDay", method: "walking" }, gm);
+  assert.equal(stored.overlandState.method, "sailing", "aboard, the party sails whatever the dialog said");
   assert.equal(stored.overlandState.budget, 3);
   assert.equal(stored.overlandState.boatUuid, "Actor.boat");
 });
@@ -1825,4 +1834,122 @@ test("a destination whose terrain the rules do not know is walkable, as a move p
   try {
     assert.equal(await travelBlocked({ i: 5, j: 0 }), "storm");   // the storm waits, the ground is not "never"
   } finally { globalThis.game.journal = journal; }
+});
+
+// ── Boarding a ship (#602) ───────────────────────────────────────────────────────
+
+/** Two scenes on a square-ish grid of 100 px cells, a party and a ship with tokens on them. */
+function shipWorld() {
+  const M = "shadowdark-enhancer";
+  const actorsById = {};
+  const actor = (id, type, extra = {}) => (actorsById[id] = {
+    id, uuid: `Actor.${id}`, type, name: id, flags: { [M]: {} },
+    getFlag(_m, k) { return this.flags[M][k]; },
+    async setFlag(_m, k, v) { this.flags[M][k] = v; },
+    async unsetFlag(_m, k) { delete this.flags[M][k]; },
+    testUserPermission: (u) => u.id === "owner",
+    ...extra,
+  });
+  const party = actor("crew", "NPC");
+  party.flags[M].party = true;
+  const ship = actor("gull", BOAT_TYPE, {
+    system: { speed: 4 }, prototypeToken: { texture: { src: "gull.webp" } },
+    async getTokenDocument(data) { return { width: 1, height: 1, toObject: () => ({ actorId: "gull", width: 1, height: 1, ...data }) }; },
+  });
+  const scenes = {};
+  const scene = (id) => {
+    const sc = scenes[id] = {
+      id, tokens: Object.defineProperty([], "contents", { get() { return [...this]; } }), created: [],
+      grid: { isHexagonal: false, sizeX: 100, sizeY: 100, getOffset: ({ x, y }) => ({ i: Math.floor(y / 100), j: Math.floor(x / 100) }),
+        testAdjacency: (a, b) => Math.abs(a.i - b.i) <= 1 && Math.abs(a.j - b.j) <= 1 },
+      async updateEmbeddedDocuments(_t, rows) { for (const r of rows) Object.assign(sc.tokens.find((t) => t.id === r._id), r); },
+      async createEmbeddedDocuments(_t, rows) { for (const r of rows) { sc.created.push(r); token(sc, `new${sc.created.length}`, r.actorId, r.x / 100, r.y / 100, r.hidden); } },
+    };
+    return sc;
+  };
+  const token = (sc, id, actorId, j, i, hidden = false) => {
+    const tok = {
+      id, uuid: `Scene.${sc.id}.Token.${id}`, actorId, parent: sc, x: j * 100, y: i * 100, width: 1, height: 1, hidden,
+      getCenterPoint() { return { x: this.x + 50, y: this.y + 50 }; },
+      async update(d) { Object.assign(this, d); },
+      async delete() { sc.tokens.splice(sc.tokens.indexOf(tok), 1); },
+    };
+    sc.tokens.push(tok);
+    return tok;
+  };
+  const hexes = scene("hexes"), town = scene("town");
+  Object.assign(globalThis.game, {
+    actors: { get: (id) => actorsById[id] ?? actors[id] ?? null, filter: () => [], contents: Object.values(actorsById) },
+    scenes: { get: (id) => scenes[id] ?? null, find: (fn) => Object.values(scenes).find(fn), [Symbol.iterator]: function* () { yield* Object.values(scenes); } },
+  });
+  globalThis.fromUuidSync = (uuid) => {
+    const [kind, a, , b] = uuid.split(".");
+    if (kind === "Actor") return Object.values(actorsById).find((x) => x.uuid === uuid) ?? null;
+    return scenes[a]?.tokens.find((t) => t.id === b) ?? null;
+  };
+  stored.overlandState = {};
+  registerOverland();
+  return { party, ship, hexes, town, token };
+}
+const board = (w, sceneId, user = gm) => applyAction({ action: "board", partyId: "crew", boatUuid: w.ship.uuid, sceneId }, user);
+const disembark = (sceneId, user = gm) => applyAction({ action: "disembark", partyId: "crew", sceneId }, user);
+
+test("boarding hides the ship's token and remembers it; disembarking brings it to the party's hex", async () => {
+  const w = shipWorld();
+  w.token(w.hexes, "p", "crew", 5, 5);
+  const shipTok = w.token(w.hexes, "s", "gull", 6, 5);
+  assert.equal((await board(w, "hexes")).ok, true);
+  assert.equal(w.party.getFlag("", "aboard"), "Actor.gull");
+  assert.equal(shipTok.hidden, true);
+  assert.deepEqual(w.party.getFlag("", "aboardHidden"), ["Scene.hexes.Token.s"]);
+  assert.equal((await disembark("hexes")).ok, true);
+  assert.equal(w.party.getFlag("", "aboard"), undefined);
+  assert.equal(w.party.getFlag("", "aboardHidden"), undefined);
+  assert.deepEqual([shipTok.hidden, shipTok.x, shipTok.y], [false, 500, 500], "visible, on the party's hex");
+  assert.equal(w.hexes.created.length, 0, "no second ship");
+});
+
+test("Disembark while looking at another scene lands the ship where the party token is (#605 review)", async () => {
+  const w = shipWorld();
+  w.token(w.hexes, "p", "crew", 5, 5);
+  const shipTok = w.token(w.hexes, "s", "gull", 6, 5);
+  await board(w, "hexes");
+  assert.equal((await disembark("town")).ok, true, "the GM is looking at the town");
+  assert.deepEqual([shipTok.hidden, shipTok.x, shipTok.y], [false, 500, 500], "brought back on the hex map, not left hidden");
+  assert.equal(w.town.created.length + w.hexes.created.length, 0, "and nothing made");
+});
+
+test("a party that went to another scene takes the ship with it: one ship, not a hidden one and a new one (#605 review)", async () => {
+  const w = shipWorld();
+  const p = w.token(w.hexes, "p", "crew", 5, 5);
+  w.token(w.hexes, "s", "gull", 6, 5);
+  await board(w, "hexes");
+  await p.delete();
+  w.token(w.town, "p2", "crew", 2, 3);
+  await disembark("hexes");
+  assert.equal(w.hexes.tokens.filter((t) => t.actorId === "gull").length, 0, "the hidden token left with the ship");
+  const landed = w.town.tokens.filter((t) => t.actorId === "gull");
+  assert.deepEqual(landed.map((t) => [t.hidden, t.x, t.y]), [[false, 200, 300]], "one ship, visible, on the party's hex");
+});
+
+test("with no party token anywhere, Disembark brings back what boarding hid, where it was", async () => {
+  const w = shipWorld();
+  const p = w.token(w.hexes, "p", "crew", 5, 5);
+  const shipTok = w.token(w.hexes, "s", "gull", 6, 5);
+  await board(w, "hexes");
+  await p.delete();
+  await disembark("hexes");
+  assert.deepEqual([shipTok.hidden, shipTok.x], [false, 600]);
+});
+
+test("boarding is refused too far from the ship's token, twice, or to a player who doesn't own the party; no token: anywhere", async () => {
+  const w = shipWorld();
+  w.token(w.hexes, "p", "crew", 5, 5);
+  const far = w.token(w.hexes, "s", "gull", 9, 5);
+  assert.equal((await board(w, "hexes")).ok, false, "four hexes off");
+  assert.equal(far.hidden, false);
+  assert.equal((await board(w, "hexes", { id: "player2", isGM: false })).ok, false, "not the party's owner");
+  assert.equal((await board(w, "town", { id: "owner", isGM: false })).ok, true, "no ship token in the town: boarded by its owner");
+  assert.equal(far.hidden, false, "a token on another scene is not hidden");
+  assert.equal((await board(w, "town")).ok, false, "already aboard");
 });

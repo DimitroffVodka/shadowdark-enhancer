@@ -491,6 +491,19 @@ export function switchMethod(state, { method, boatUuid = null, base, hourSeconds
   return { state: next, changed: JSON.stringify(next) !== JSON.stringify(state) };
 }
 
+/**
+ * Why a hex closed to the move is closed (#602), for its message. `open(boat)`: can it be entered in calm weather,
+ * by ship (true) or on foot (false)? Open as the party travels: today's storm. Open on foot only: land under sail.
+ * Open by ship only: water on foot. Neither: ground nobody crosses (lava).
+ * @returns {"storm"|"land"|"water"|"ground"}
+ */
+export function bounceReason(sailing, open) {
+  if (open(sailing)) return "storm";
+  if (sailing && open(false)) return "land";
+  if (!sailing && open(true)) return "water";
+  return "ground";
+}
+
 /** The day's points: the base, or half as many again rounded down when pushed. */
 export const dayBudget = (base, pushed) => (pushed ? Math.floor(base * PUSH) : base);
 

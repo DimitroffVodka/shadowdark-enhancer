@@ -12,6 +12,8 @@
 //         emblem   the GM's emblem picker open
 //         empty    a party with no members
 //         quiet    no status bar and no bastion (a world with no travel, light or bastion)
+//         aboard   the party is aboard a ship: the Aboard line with Disembark (#602)
+//         ships    two ships within one hex: their Board links over the drop hint (#602)
 //   icon, color    the emblem (a game-icons name and six hex digits)
 import { readFileSync } from "node:fs";
 import { partyTabs, tabRow, resolveTab, sheetView, marchState, marchText, gemSummary, statusBar } from "../../../scripts/party/party-sheet-core.mjs";
@@ -62,8 +64,8 @@ const build = (state) => {
   const slots = Array.from({ length: 9 }, (_, i) => { const m = walkers[i]; return { row: Math.floor(i / 3) - 1, col: (i % 3) - 1, uuid: m?.uuid ?? "", name: m?.name, img: m?.img, leader: m?.name === "Creeg Greythorn", disabled: !v.canEdit || !m }; });
   const status = quiet ? [] : statusBar({ travel: { terrain: "forest", weather: "Fair", hexesLeft: 3, budget: 4 }, light: { name: "Torch", mins: 38 }, rations: 12 }, words);
   return {
-    title: "The Lantern Guild", icon: "fa-solid fa-users", classes: ["shadowdark", "sheet", "party", "sde-party", "sde-ui"], resizable: true, width: 750, height: 650, template: "templates/party/party.hbs",
-    toolbar: `<span>Marching order:</span><button data-action="setMode" data-mode="-">on</button><button data-action="setMode" data-mode="paused">paused</button><button data-action="setMode" data-mode="off">off</button><span style="margin-left:14px">Party:</span><button data-action="setMode" data-mode="empty">no members</button><button data-action="setMode" data-mode="quiet">no bastion or status</button><span style="margin-left:14px">View as</span><button data-action="asView" data-view="gm">GM</button><button data-action="asView" data-view="player">Player</button>`,
+    title: "The Lantern Guild", icon: "fa-solid fa-users", classes: ["shadowdark", "sheet", "party", "sde-party", "sde-ui"], resizable: true, width: 750, height: ["ships", "aboard"].includes(mode) ? 1150 : 650, template: "templates/party/party.hbs",
+    toolbar: `<span>Marching order:</span><button data-action="setMode" data-mode="-">on</button><button data-action="setMode" data-mode="paused">paused</button><button data-action="setMode" data-mode="off">off</button><span style="margin-left:14px">Party:</span><button data-action="setMode" data-mode="empty">no members</button><button data-action="setMode" data-mode="quiet">no bastion or status</button><span style="margin-left:14px">Ship:</span><button data-action="setMode" data-mode="ships">ships near</button><button data-action="setMode" data-mode="aboard">aboard</button><span style="margin-left:14px">View as</span><button data-action="asView" data-view="gm">GM</button><button data-action="asView" data-view="player">Player</button>`,
     context: {
       picker: false, hasParty: true, isGM, canEdit: v.canEdit, actor: { name: "The Lantern Guild" }, memberCount: members.length,
       partyStats: { totalHp: members.reduce((n, m) => n + m.hp.value, 0), maxHp: members.reduce((n, m) => n + m.hp.max, 0), avgAc: members.length ? Math.round(members.reduce((n, m) => n + m.ac, 0) / members.length) : 0, avgLevel: characters.length ? Math.round(characters.reduce((n, m) => n + m.level, 0) / characters.length) : 0 },
@@ -72,6 +74,8 @@ const build = (state) => {
       slots, followLeader: follow, march: { ...march, warn: march.mode === "notice" }, hasLeader: !empty, leaderName: "Creeg Greythorn", canResume: !!march.canResume, movementDisabled: !v.canEdit, movementReason: say("SDE.party.movement.importExport"),
       status, tabs: tabRow(keys, tab, say),
       membersTab: tab === "members", itemsTab: tab === "items", travelTab: tab === "travel", carousingTab: tab === "carousing", questsTab: tab === "quests", bastionTab: tab === "bastion", descriptionTab: tab === "description",
+      players: characters, boat: mode === "aboard" ? { name: "Sea Gull", canDisembark: v.canEdit } : null,
+      nearShips: mode === "ships" && v.canEdit ? [{ uuid: "Actor.gull", name: "Sea Gull" }, { uuid: "Actor.pearl", name: "The Mother of Pearl" }] : [],
       members, groups: [["characters", "Characters"], ["hirelings", "Hirelings"], ["mounts", "Mounts"], ["missing", "Missing member"]].map(([k, label]) => ({ label, rows: members.filter((m) => m.group === k).map((m) => ({ ...m, canEdit: v.canEdit })) })),
       coinList: [["gp", 42], ["sp", 17], ["cp", 3]].map(([key, value]) => ({ key, labelKey: "SHADOWDARK.coins." + key, value })), inventorySlots: { used: 14, max: 20 },
       items: ["Rope, 60'", "Torches (6)", "Rations (12)", "Crowbar", "Iron spikes", "Lantern"].map((name, i) => ({ id: "i" + i, name, img: svg("#555", name[0]), quantity: i + 1, slots: 1 })),

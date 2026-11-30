@@ -5,7 +5,7 @@ import {
   pickTravelToken, forageRefusal, OVERLAND_VERSION, cheapestRoute,
   setWeather, weatherHolds, weatherAdvantage, weatherFormula, weatherFromRoll, harshToday, hexCost,
   dayBudget, pointSeconds, openDay, spendMove, priceMove, moveVerdict,
-  dayChecks, dueChecks, markCheck, passChecks, setPending, setEncounter, partyMethod, setPace, switchMethod,
+  dayChecks, dueChecks, markCheck, passChecks, setPending, setEncounter, partyMethod, setPace, switchMethod, bounceReason,
   forageDC, closeDay, planRations, BOOK_CHECKS, MIN_CHECK_GAP, checkSettings, encounterChance, checkHalf, makeCampState, campEndAt, campLightsOut, interruptRest, walkMs, walkSlices, lapseMs,
 } from "../scripts/overland/overland-state-core.mjs";
 import { rulesApi } from "../scripts/rules-data/rules-data-core.mjs";
@@ -554,4 +554,16 @@ test("Safe rest's shelter: checks it passes are dropped, and the first paid move
   assert.deepEqual(out.checks.map((c) => c.at), [100, 900]);
   // An unsheltered day keeps every check for catch-up, as before.
   assert.equal(spendMove({ ...day, sheltered: false }, { cost: 1, hex: null, now: 500 }).state.checks.length, 3);
+});
+
+test("a bounce says why: today's storm, land under sail, water on foot, or ground nobody crosses (#602)", () => {
+  // open(boat): can the hex be entered in calm weather, by ship or on foot.
+  const terrain = { forest: { foot: true, ship: false }, ocean: { foot: false, ship: true }, lava: { foot: false, ship: false } };
+  const open = (t) => (boat) => terrain[t][boat ? "ship" : "foot"];
+  assert.equal(bounceReason(false, open("forest")), "storm", "walking into forest: only a harsh storm closes it");
+  assert.equal(bounceReason(true, open("ocean")), "storm", "sailing the ocean: the storm");
+  assert.equal(bounceReason(true, open("forest")), "land", "a ship at a forest hex: go ashore");
+  assert.equal(bounceReason(false, open("ocean")), "water", "on foot at the ocean: board a ship");
+  assert.equal(bounceReason(false, open("lava")), "ground", "lava: no boat advice");
+  assert.equal(bounceReason(true, open("lava")), "ground");
 });
