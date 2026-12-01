@@ -69,3 +69,17 @@ test("the captain's line comes on the captain's turn, not again when the GM step
   await fire(combat, { turn: 1 }, { direction: -1 });
   assert.equal(chat.length, 1);
 });
+
+test("the party's own ship, made before linked tokens, with its token on the fight scene is one ship, not two", async () => {
+  // An unlinked token of a ship that is also in the fight by its crew: the token stands for the ship.
+  const world = boat("wand", { left: 0, occupants: ["Actor.cap"], captain: "Actor.cap" });
+  const onToken = boat("wand", { left: 0, occupants: ["Actor.cap"], captain: "Actor.cap" });
+  onToken.uuid = "Scene.s.Token.t.Actor.wand";
+  reset(world);
+  const combat = combatOf({ fighters: ["Actor.cap"], tokens: [{ actor: onToken, actorId: "wand" }],
+    current: { actor: { uuid: "Actor.cap" }, actorId: "cap", name: "Cap" } });
+  await fire(combat, { turn: 0 }, { direction: 1 });
+  assert.equal(chat.length, 1, "one captain's line");
+  assert.equal(shipInFight(onToken, combat), true, "the token on the scene is the ship in this fight");
+  assert.equal(shipInFight(world, combat), false);
+});

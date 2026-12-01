@@ -103,8 +103,13 @@ export function registerActorTypes() {
   });
   registerShipCombat();
   // One ship, one actor: a new boat's tokens are linked, so its token, its sheet and the party's aboard link
-  // are the same ship (the system's _preCreate unlinks every non-Player first). Existing boats are left as they are.
+  // are the same ship (the system's _preCreate unlinks every non-Player first).
   Hooks.on("preCreateActor", (doc) => { if (doc.type === BOAT_TYPE) doc.updateSource({ "prototypeToken.actorLink": true }); });
+  // Heal boats made before this: their new tokens come out linked; tokens already on a scene stay as they are.
+  Hooks.once("ready", () => {
+    if (!game.user?.isGM) return;
+    for (const a of (game.actors?.contents ?? []).filter((x) => x.type === BOAT_TYPE && !x.prototypeToken.actorLink)) void a.update({ "prototypeToken.actorLink": true });
+  });
 
   // ── Bastion: a place the party owns, its own model and sheet ───────────────
   registerBastion();

@@ -100,7 +100,8 @@ export async function advanceSinking(boat, mark = null) {
  * The boats in this fight: one with a token on the combat's scene, one whose
  * occupants include a combatant, or one whose party aboard (#602) has a member
  * fighting. A ship token not linked to its actor is a ship of its own (its
- * HP, sinking and flags live on the token), so it counts as itself.
+ * HP, sinking and flags live on the token), so it counts as itself, and it
+ * stands for its actor in this fight: one ship is never counted twice.
  */
 function boatsInFight(combat) {
   const fighting = new Set(combat.combatants.contents.flatMap((c) => [c.actor?.uuid, c.actorId ? `Actor.${c.actorId}` : null]).filter(Boolean));
@@ -110,8 +111,13 @@ function boatsInFight(combat) {
     .filter((p) => p.type !== "Party" && members(p).some((u) => fighting.has(u)))
     .map((p) => p.getFlag(MODULE_ID, ABOARD_FLAG)).filter(Boolean));
   const boats = new Map();
-  for (const tok of combat.scene?.tokens?.contents ?? []) if (tok.actor?.type === BOAT) boats.set(tok.actor.uuid, tok.actor);
-  for (const a of game.actors.filter((x) => x.type === BOAT
+  const onScene = new Set();   // actor ids with a token here: that token is the ship in this fight
+  for (const tok of combat.scene?.tokens?.contents ?? []) {
+    if (tok.actor?.type !== BOAT) continue;
+    boats.set(tok.actor.uuid, tok.actor);
+    onScene.add(tok.actorId);
+  }
+  for (const a of game.actors.filter((x) => x.type === BOAT && !onScene.has(x.id)
     && (viaParty.has(x.uuid) || (x.system.occupants ?? []).some((u) => fighting.has(u))))) boats.set(a.uuid, a);
   return [...boats.values()];
 }

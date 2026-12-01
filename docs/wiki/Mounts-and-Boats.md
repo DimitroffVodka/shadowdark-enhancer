@@ -193,9 +193,12 @@ moves; Move records the movement and its consequence.
 A ship takes part in a fight when it has a token on the combat's scene, or
 someone in its Passengers, or a member of a party aboard it, is in the combat.
 
-New boats' tokens are linked to their actor, so a ship's token and its sheet
-are one ship. A ship token from before this, not linked, is a ship of its own:
+A boat's tokens are linked to its actor, so a ship's token and its sheet are
+one ship. Boats made before this are linked when the GM next loads the world.
+A ship token already on a scene from before, not linked, is a ship of its own:
 open it from the token to see its HP and sinking, as with any unlinked token.
+In a fight on that scene the token stands for its ship, so the ship is never
+counted twice.
 
 ### Sinking countdown
 
