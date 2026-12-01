@@ -28,6 +28,8 @@
 import { MODULE_ID } from "../shared/module-id.mjs";
 import { BoatDataModel } from "./boat-data-model.mjs";
 import { BoatSheet } from "./boat-sheet.mjs";
+import { registerShipCombat } from "./ship-combat.mjs";
+import { isActiveGM } from "../shared/gm-relay.mjs";
 import { MountSheet } from "./mount-sheet.mjs";
 import { buildMountNpcModel, registerMountScores } from "./mount-scores.mjs";
 import { WarbandSheet } from "./warband-sheet.mjs";
@@ -99,6 +101,26 @@ export function registerActorTypes() {
     types: [BOAT_TYPE],
     makeDefault: true,
     label: "SDE.sheet.boat",
+  });
+  registerShipCombat();
+  // One ship, one actor: a new boat's tokens are linked, so its token, its sheet and the party's aboard link
+  // are the same ship (the system's _preCreate unlinks every non-Player first). The tokenLinked mark says it
+  // was done, so a boat the GM unlinks later stays unlinked. A copy (Duplicate, an import) starts with no
+  // storms weathered: the Unseaworthy count is the original's history, not the copy's.
+  Hooks.on("preCreateActor", (doc, data) => {
+    if (doc.type !== BOAT_TYPE) return;
+    const update = { "prototypeToken.actorLink": true, [`flags.${MODULE_ID}.tokenLinked`]: true };
+    if (data?.flags?.[MODULE_ID]?.storms) update[`flags.${MODULE_ID}.storms`] = null;
+    doc.updateSource(update);
+  });
+  // Boats made before this are linked once, by the active GM.
+  Hooks.once("ready", () => {
+    if (!isActiveGM()) return;
+    (async () => {
+      for (const a of (game.actors?.contents ?? []).filter((x) => x.type === BOAT_TYPE && !x.getFlag(MODULE_ID, "tokenLinked"))) {
+        await a.update({ "prototypeToken.actorLink": true, [`flags.${MODULE_ID}.tokenLinked`]: true });
+      }
+    })().catch((err) => console.error(`${MODULE_ID} | linking boat tokens`, err));
   });
 
   // ── Bastion: a place the party owns, its own model and sheet ───────────────

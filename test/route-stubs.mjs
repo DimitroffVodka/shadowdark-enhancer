@@ -14,6 +14,7 @@ export const L = (k, d) => (d ? `${k} ${JSON.stringify(d)}` : k);
 export const AUTO_BLOCKED = {};
 export const campOf = () => null;
 export const travelParty = () => null;
+export const shipUnfit = () => cfg.shipUnfit ?? null;
 export const chainLeadMs = () => 0;
 export const fastTravel = async () => ({ ok: true });
 

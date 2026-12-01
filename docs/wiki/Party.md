@@ -107,7 +107,8 @@ travels on a hex map, and the one Deploy, Recall and the HUD act on.
   actor on it, or press **Board** next to a ship whose token is within one hex of
   the party token (a ship with no token on the map can be dropped anywhere). Any
   ship works, the party's own or one it pays passage on, and boarding costs no
-  time. The tab then reads **Aboard** with the ship's name and a **Disembark**
+  time. Boarding a ship that can't sail (short of crew, or sunk) works, with a
+  warning that says why. The tab then reads **Aboard** with the ship's name and a **Disembark**
   link. While aboard, overland travel sails (see
   [Crawl Strip and Crawl Bar](Crawl-Strip-and-Crawl-Bar.md)), the ship's own token
   is hidden and the party token wears the ship. Disembark puts the ship's token

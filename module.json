@@ -67,6 +67,7 @@
       "src": "styles/shadowdark-enhancer.css"
     },
     { "src": "styles/sde-ui.css" },
+    { "src": "styles/ship-sheet.css" },
     { "src": "styles/encounter-maps.css" },
     { "src": "styles/stage.css" }
   ],
@@ -81,5 +82,5 @@
   "socket": true,
   "url": "https://github.com/DimitroffVodka/shadowdark-enhancer",
   "download": "https://github.com/DimitroffVodka/shadowdark-enhancer/releases/latest/download/module.zip",
-  "flags": { "buildRev": "fde16d2259ae" }
+  "flags": { "buildRev": "3af537e7f3e9" }
 }

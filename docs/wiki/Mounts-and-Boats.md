@@ -111,7 +111,7 @@ with a warning when short. Five tabs below:
 |---|---|
 | **Overview** | Repairs, sinking tracker, Command roster with Right the ship, crew and cargo numbers, properties, weather notes. |
 | **Deck** | Everyone aboard, with a role each (Passenger, Captain, Gunner, Crew). |
-| **Weapons** | One card per mounted siege weapon: assembled, loaded, operator, Fire. |
+| **Weapons** | In combat, the In the fight card with Move. One card per mounted siege weapon: assembled, loaded, operator, Fire. |
 | **Hold** | Cargo against gear slots; ammunition at 2 a piece, a dismantled weapon at 30. |
 | **Notes** | Free-form notes. |
 
@@ -129,9 +129,12 @@ their name. The role enables vehicle actions:
 - **Crew:** Trained hands operating the vessel.
 
 **Crew requirements:** WR's *Crew (C)* property requires 4+ trained crew to
-move. The header's **Crew** reads aboard / required: aboard tallies Captains,
-Gunners, Crew, and the **Hired crew** field. Plain Passengers do not count
-toward crew requirements.
+move (PGWR p.118). The header's **Crew** reads aboard / required: aboard tallies
+Captains, Gunners, Crew, and the **Hired crew** field. Plain Passengers do not
+count toward crew requirements. A ship with Crew that is short can't sail:
+**Start day** refuses and says why, and boarding it warns (boarding still works,
+so a party can step onto a ship in port). The party's own characters count only
+when they are on the ship's Deck with a crew role.
 
 ### Boat types
 
@@ -145,7 +148,8 @@ import, picking a type sets only the type and you fill the stats in by hand.
 ### Repairs
 
 Damage shows as "1 week, X gp" (1 gp per HP, PGWR p.118). **Repair** restores
-full HP and posts the cost to chat.
+full HP, ends any sinking (a sunk ship repaired is afloat again), and posts the
+cost to chat.
 
 ### Siege weapons
 
@@ -162,16 +166,59 @@ empty. By PGWR p.119:
   Advantage / Disadvantage (untrained) choice) and the damage in one chat card.
   Exploding dice are rolled out, Blast is noted. The weapon is then empty and one
   Siege Weapon Ammunition leaves the hold.
+- **Targets:** target creatures or another ship (its token) before Fire. The
+  attack is against the first target's AC. A hit damages that target, and with
+  Blast every target, since Blast hits everything in a near cube around the
+  point of impact; target what stands there. The card lists each target as a
+  hit or a miss. Damage to a ship lowers its HP; damage to a creature goes
+  through the system's own damage, when you own it (otherwise the card says the
+  GM applies it). With nothing targeted, Fire rolls as before and applies nothing.
 - Fire refuses, and says why, when the weapon isn't assembled, isn't loaded,
-  has no operator, or the hold has no ammunition.
+  has no operator, the hold has no ammunition, or the ship moved this round.
 
 A weapon mounted before this sheet keeps working: it reads as assembled and
 loaded.
 
+### In the fight
+
+In combat the ship acts on its captain's turn (PGWR p.118). When the captain's
+turn comes up, a chat line says the ship may move. The Weapons tab's **In the
+fight** card has **Move**: the ship moves near (30 ft), or double near (60 ft)
+with the Fast property, once a round, and only on the captain's turn; Move says
+why when it can't. A ship that moved can't fire its siege weapons that round:
+Fire refuses with the reason until the next round. A ship needs someone on its
+Deck with the Captain role to move. The deck map doesn't scroll when the ship
+moves; Move records the movement and its consequence.
+
+A ship takes part in a fight when it has a token on the combat's scene, or
+someone in its Passengers, or a member of a party aboard it, is in the combat.
+
+A boat's tokens are linked to its actor, so a ship's token and its sheet are
+one ship. Boats made before this are linked once, when the GM next loads the
+world; a boat you unlink yourself afterwards stays unlinked.
+A ship token already on a scene from before, not linked, is a ship of its own:
+open it from the token to see its HP and sinking, as with any unlinked token.
+In a fight on that scene the token stands for its ship, so the ship is never
+counted twice.
+
 ### Sinking countdown
 
-The Overview tab provides controls for taking on water: **begin sinking**,
-**advance countdown**, **stop sinking**, and **sink chance** rolls.
+Sinking runs itself (PGWR p.118). When the ship's HP reaches 0, by a siege
+hit, the sheet or a macro, it starts sinking: 1d4 rounds, rolled to chat. In
+combat each new round counts it down with a chat line, and at 0 it is **Sunk**.
+Going back a round doesn't count. A ship that isn't in the running fight keeps
+the Overview's **Next round**, which counts a round by hand; **Begin sinking
+(1d4)**, **Stop sinking** and **Sink chance (1:6)** stay for the GM. A ship at
+0 HP can't sail or Move, whether it is sinking, its countdown stopped, or sunk:
+**Repair** it first.
+
+**Unseaworthy** (PGWR p.118): when a travel day starts in a storm with the ship
+on an ocean or arctic sea hex, its sinking chance is rolled: 1 in 6 the first
+storm, 2 in 6 the second, and so on to 6 in 6. A storm of several days (the
+core weather rule's 1d4) counts once. A ship that founders is Sunk and the day
+doesn't open. The **sink chance** button rolls a plain 1:6 by hand.
+**Right the ship** and capsizing stay an optional Cursed Scroll 3 rule (CS3
+p.21).
 
 ### Capacity
 
@@ -257,6 +304,12 @@ browser reload.
 **A dropped actor did not become an occupant.**
 Drop the actor token or sheet directly onto the **Riders** (mount) or
 **Deck** (boat) tab rather than the Overview tab.
+
+**The ship won't sail, or stops mid-day.**
+Start day, a move under sail and Fast travel all say why: the ship has the Crew
+property and fewer than 4 trained crew aboard (fill **Hired crew** on the
+Overview, or give people on its Deck a crew role), or it is at 0 HP, sinking or
+sunk (**Repair** it). Boarding such a ship works and warns.
 
 **The mount sheet looks like a plain NPC sheet.**
 The extra Riders, Inventory, and Mount tabs appear alongside standard NPC tabs.

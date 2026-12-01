@@ -14,18 +14,13 @@ import { BOAT_MANIFEST } from "../importer/boats/boat-parser.mjs";
 import { findMonsterPack } from "../importer/monsters/monster-pack.mjs";
 import {
   shipState, repairQuote, presetUpdate, siegeFlag, siegeState, fireRefusal, reloadRefusal, toggleAssembly,
-  afterFire, afterReload, damageFormula, isSiegeAmmo, holdSlots, MAX_SIEGE_WEAPONS, SIEGE_ASSEMBLY_ROUNDS, AMMO_SLOTS, SIEGE_SLOTS,
+  afterFire, afterReload, damageFormula, moveFeet, hitsTargets, isSiegeAmmo, holdSlots, MAX_SIEGE_WEAPONS, SIEGE_ASSEMBLY_ROUNDS, AMMO_SLOTS, SIEGE_SLOTS,
 } from "./ship-rules.mjs";
+import { currentCombat, shipMoved, shipMoveRefusal, moveShip, beginSinking, advanceSinking, shipInFight } from "./ship-combat.mjs";
 
 const L = (key) => game.i18n.localize(key);
 const F = (key, data) => game.i18n.format(key, data);
 const esc = (s) => foundry.utils.escapeHTML(String(s ?? ""));
-
-/** The running combat as { id, round }, or null outside combat. */
-function currentCombat() {
-  const c = game.combat;
-  return c?.started ? { id: c.id, round: c.round } : null;
-}
 
 /** Imported boats (the Importer's PGWR p.118 rows), by lowercased type name. */
 async function importedBoats() {
@@ -67,6 +62,7 @@ export class BoatSheet extends VehicleSheet {
       assembleWeapon: BoatSheet.prototype._onAssembleWeapon,
       reloadWeapon: BoatSheet.prototype._onReloadWeapon,
       fireWeapon: BoatSheet.prototype._onFireWeapon,
+      moveShip: BoatSheet.prototype._onMoveShip,
     },
   };
 
@@ -115,11 +111,12 @@ export class BoatSheet extends VehicleSheet {
     const ammo = Number(ammoItem?.system?.quantity ?? 0);
     const aboard = context.occupants.filter((o) => !o.broken);
     const gunner = aboard.find((o) => o.isGunner)?.uuid ?? "";
+    const moved = shipMoved(this.document, combat);
     context.ammo = { count: ammo, name: ammoItem?.name ?? L("SDE.ship.ammo") };
     context.weapons = this._siegeItems().map((item) => {
       const s = siegeState(this._flagFor(item, aboard, gunner), combat);
       const props = this._weaponProps(item);
-      const refusal = fireRefusal(s, ammo);
+      const refusal = fireRefusal(s, ammo, moved);
       const die = this._damageDie(item);
       return {
         id: item.id, name: item.name, img: item.img,
@@ -139,6 +136,14 @@ export class BoatSheet extends VehicleSheet {
     context.emptyMounts = context.canMount
       ? Array.from({ length: Math.max(0, MAX_SIEGE_WEAPONS - context.weapons.length) }, (_, i) => i) : [];
     context.inCombat = !!combat;
+    // A ship in this fight counts its sinking down each round; any other keeps the manual Next round.
+    context.sinkingAuto = !!combat && shipInFight(this.document);
+    // The ship in the fight (PGWR p.118): Move on the captain's turn, once a round.
+    const moveBlocked = combat ? shipMoveRefusal(this.document) : null;
+    context.fight = combat ? {
+      moved, feet: moveFeet(sys),
+      moveBlocked: moveBlocked ? F(moveBlocked, { name: this.document.name }) : "",
+    } : null;
 
     // Hold: cargo, ammunition at 2 a piece, dismantled weapons at 30.
     const ammoClasses = this._siegeItems().map((i) => i.system?.ammoClass).filter(Boolean);
@@ -226,7 +231,8 @@ export class BoatSheet extends VehicleSheet {
   async _onRepairShip() {
     const q = repairQuote(this.document.system);
     if (!q.damage) return;
-    await this.document.update({ "system.hp.value": this.document.system.hp.max });
+    // A repaired hull floats: any sinking or Sunk state ends with it.
+    await this.document.update({ "system.hp.value": this.document.system.hp.max, "system.sinking.active": false, "system.sinking.roundsRemaining": 0 });
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor: this.document }),
       content: `<p><strong>${F("SDE.ship.chat.repaired", { name: esc(this.document.name) })}</strong><br>${F("SDE.ship.chat.repairCost", { hp: q.damage, gp: q.gp })}</p>`,
@@ -282,7 +288,7 @@ export class BoatSheet extends VehicleSheet {
     const s = siegeState(flag, combat);
     const ammoItem = this._ammoItem();
     const ammo = Number(ammoItem?.system?.quantity ?? 0);
-    const why = fireRefusal(s, ammo);
+    const why = fireRefusal(s, ammo, shipMoved(this.document, combat));
     if (why) { ui.notifications?.warn(F(why, { item: item.name })); return; }
     const operator = actors.find((a) => a.uuid === s.operator);
     if (!operator) { ui.notifications?.warn(F("SDE.ship.refuse.noOperator", { item: item.name })); return; }
@@ -308,6 +314,27 @@ export class BoatSheet extends VehicleSheet {
 
     const modeKey = picked.mode === "advantage" ? "SDE.ship.chat.withAdvantage"
       : picked.mode === "disadvantage" ? "SDE.ship.chat.withDisadvantage" : "";
+    // At creatures or another ship (#603 Phase 2): the user's targets, the first one aimed at.
+    // Each target token's own actor: a ship token not linked to its actor is a ship of its own, and sinks as one.
+    const targets = [...(game.user.targets ?? [])].map((tok) => tok.actor)
+      .filter((a) => a && a.uuid !== this.document.uuid);
+    const acOf = (a) => Number(a.type === `${MODULE_ID}.boat` ? a.system.ac : a.system?.attributes?.ac?.value) || 0;
+    const hit = new Set(hitsTargets(attack.total, targets.map(acOf), props.blast));
+    const lines = [];
+    for (const [i, a] of targets.entries()) {
+      if (!hit.has(i)) { lines.push(`<li>${F("SDE.ship.chat.targetMiss", { target: esc(a.name), ac: acOf(a) })}</li>`); continue; }
+      let applied = false;
+      try {
+        if (a.type === `${MODULE_ID}.boat`) {
+          await a.update({ "system.hp.value": Math.max(0, Number(a.system.hp.value) - damage.total) });
+          applied = true;
+        } else if (typeof a.applyDamage === "function" && a.isOwner) {
+          await a.applyDamage(damage.total);
+          applied = true;
+        }
+      } catch (err) { console.warn(`${MODULE_ID} | siege damage`, err); }
+      lines.push(`<li>${F(applied ? "SDE.ship.chat.targetHit" : "SDE.ship.chat.targetHitGm", { target: esc(a.name), ac: acOf(a), damage: damage.total })}</li>`);
+    }
     const notes = [];
     if (props.exploding) notes.push(`<li>${L("SDE.ship.chat.exploding")}</li>`);
     if (props.blast) notes.push(`<li>${L("SDE.ship.chat.blast")}</li>`);
@@ -317,6 +344,7 @@ export class BoatSheet extends VehicleSheet {
       <h4>${L("SDE.ship.chat.attack")}</h4>${await attack.render()}
       <h4>${F("SDE.ship.chat.damage", { formula: damage.formula })}</h4>${await damage.render()}
       ${notes.length ? `<ul>${notes.join("")}</ul>` : ""}
+      ${lines.length ? `<h4>${L("SDE.ship.chat.targets")}</h4><ul>${lines.join("")}</ul>` : ""}
       <p class="sde-ship-fire-foot">${F("SDE.ship.chat.afterFire", { left: ammo - 1, ammo: esc(ammoItem.name) })}</p>
     </div>`;
     await ChatMessage.create({
@@ -330,32 +358,16 @@ export class BoatSheet extends VehicleSheet {
 
   // ── Sinking countdown helpers ────────────────────────────────────────────
 
-  async _onBeginSinking() {
-    const roll = await new Roll("1d4").evaluate();
-    await roll.toMessage({
-      speaker: ChatMessage.getSpeaker({ actor: this.document }),
-      flavor: `<strong>${F("SDE.boat.chat.beginsToSink", { name: this.document.name })}</strong><br>`
-        + F("SDE.boat.chat.sinksIn", { rounds: roll.total }),
-      flags: { [MODULE_ID]: { vehicleRoll: true } },
-    });
-    await this.document.update({
-      "system.sinking.active": true,
-      "system.sinking.roundsRemaining": roll.total,
-    });
-  }
+  async _onBeginSinking() { await beginSinking(this.document); }
 
+  /** By hand, when the ship isn't in a running fight (there each round counts by itself). */
   async _onAdvanceSinking() {
     const sys = this.document.system;
-    if (!sys.sinking?.active) return;
-    const left = Math.max(0, (sys.sinking?.roundsRemaining ?? 0) - 1);
-    await this.document.update({ "system.sinking.roundsRemaining": left });
-    if (left <= 0) {
-      ChatMessage.create({
-        speaker: ChatMessage.getSpeaker({ actor: this.document }),
-        content: `<p><strong>${F("SDE.boat.chat.fullySunk", { name: this.document.name })}</strong></p>`,
-      });
-    }
+    if (!sys.sinking?.active || !(sys.sinking.roundsRemaining > 0)) return;
+    await advanceSinking(this.document);
   }
+
+  async _onMoveShip() { await moveShip(this.document); }
 
   async _onStopSinking() {
     await this.document.update({
