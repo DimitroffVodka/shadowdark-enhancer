@@ -1690,7 +1690,7 @@ async function beginDay(data) {
   if (!METHODS.includes(method)) return { ok: false, error: t("SDE.overland.notify.unknown") };
   if (method === "sailing" && !read.boatUuid) return { ok: false, error: t("SDE.overland.notify.notAboard") };
   const boat = method === "sailing" ? boatActor(read.boatUuid) : null;
-  // A sunk ship, or one with Crew short of its 4+ trained crew, doesn't sail (PGWR p.118).
+  // A ship at 0 HP (sinking or sunk), or one with Crew short of its 4+ trained crew, doesn't sail (PGWR p.118).
   const unfit = boat ? sailRefusal(boat.system) : null;
   if (unfit) return { ok: false, error: t(unfit, { name: boat.name }) };
   // The day's hexes: typed in Start day, else the boat's speed, else the rules data (#195).

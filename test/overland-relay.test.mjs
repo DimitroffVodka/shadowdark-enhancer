@@ -224,7 +224,7 @@ test("the GM starts a travel day: the weather first, then the budget and the rat
 
 test("a travel day aboard a ship takes its speed; sailing is refused to a party that isn't aboard (#602)", async () => {
   travellingDay();
-  const boat = { uuid: "Actor.boat", type: BOAT_TYPE, name: "Gull", system: { speed: 3 } };
+  const boat = { uuid: "Actor.boat", type: BOAT_TYPE, name: "Gull", system: { speed: 3, hp: { value: 4, max: 4 } } };
   const crew = { id: "crew", type: "NPC", flags: { "shadowdark-enhancer": { party: true, aboard: null } }, getFlag(_m, k) { return this.flags["shadowdark-enhancer"][k]; } };
   stored.overlandState = { ...stored.overlandState, tokenUuid: "Scene.s.Token.crew" };
   registerOverland();

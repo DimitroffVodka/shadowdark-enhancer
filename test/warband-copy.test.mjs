@@ -46,21 +46,35 @@ test("a warband made with no flag gets no flag written, only its linked token", 
   assert.deepEqual(doc.u, { "prototypeToken.actorLink": true });
 });
 
-// #603 Phase 2: one ship, one actor. A new boat's tokens are linked, and a boat made before is healed on ready.
-test("a new boat comes out linked, and an older unlinked boat is linked on ready by the GM", () => {
-  const BOAT = `${MOD}.boat`;
+// #603 Phase 2: one ship, one actor. A new boat's tokens are linked, and a boat made before is linked once, on ready.
+const BOAT = `${MOD}.boat`;
+const LINKED = `flags.${MOD}.tokenLinked`;
+const settle = () => new Promise((r) => setTimeout(r, 10));
+
+test("a new boat comes out linked and marked; a copy starts with no storms weathered", () => {
   const fresh = { type: BOAT, updateSource(u) { this.u = u; } };
   for (const hook of hooks.preCreateActor) hook(fresh, { type: BOAT });
-  assert.deepEqual(fresh.u, { "prototypeToken.actorLink": true });
+  assert.deepEqual(fresh.u, { "prototypeToken.actorLink": true, [LINKED]: true });
+  const copy = { type: BOAT, updateSource(u) { this.u = u; } };
+  for (const hook of hooks.preCreateActor) hook(copy, { type: BOAT, flags: { [MOD]: { storms: { count: 3, last: 9 } } } });
+  assert.equal(copy.u[`flags.${MOD}.storms`], null);
+});
+
+test("an older boat is linked once, by the active GM only; one the GM unlinks afterwards stays unlinked", async () => {
   const updates = [];
-  const actor = (type, linked) => ({ type, prototypeToken: { actorLink: linked }, update: async (u) => { updates.push([type, u]); } });
-  globalThis.game.actors = { contents: [actor(BOAT, false), actor(BOAT, true), actor("NPC", false)] };
+  const actor = (type, linked, marked = false) => ({ type, prototypeToken: { actorLink: linked }, flags: { [MOD]: marked ? { tokenLinked: true } : {} },
+    getFlag(m, k) { return this.flags[m]?.[k]; }, update: async (u) => { updates.push([type, u]); } });
+  globalThis.game.actors = { contents: [actor(BOAT, false), actor(BOAT, false, true), actor("NPC", false)] };
   // Only the boats' ready hook (warbands and mounts register their own here).
   const heal = hooks["once:ready"].find((fn) => String(fn).includes("BOAT_TYPE"));
-  globalThis.game.user = { isGM: false };
-  heal();
+  globalThis.game.users = { activeGM: { id: "gm1" } };
+  globalThis.game.user = { id: "p", isGM: false };
+  heal(); await settle();
   assert.deepEqual(updates, [], "a player writes nothing");
-  globalThis.game.user = { isGM: true };
-  heal();
-  assert.deepEqual(updates, [[BOAT, { "prototypeToken.actorLink": true }]]);
+  globalThis.game.user = { id: "gm2", isGM: true };
+  heal(); await settle();
+  assert.deepEqual(updates, [], "a GM who isn't the active GM writes nothing");
+  globalThis.game.user = { id: "gm1", isGM: true };
+  heal(); await settle();
+  assert.deepEqual(updates, [[BOAT, { "prototypeToken.actorLink": true, [LINKED]: true }]], "the unmarked boat only; the marked one the GM unlinked is left");
 });

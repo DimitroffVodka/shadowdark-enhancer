@@ -234,9 +234,10 @@ export function isCaptainTurn(roles, occupants, turnUuids) {
  * Why Move is refused, as an i18n key, or null. In combat a boat moves near
  * on the captain's turn (PGWR p.118), once a round.
  */
-export function moveRefusal({ combat, hasCaptain, captainTurn, moved, sunk }) {
+export function moveRefusal({ combat, hasCaptain, captainTurn, moved, sunk, down = sunk }) {
   if (!combat) return "SDE.ship.refuse.notInCombat";
   if (sunk) return "SDE.ship.refuse.sunk";
+  if (down) return "SDE.ship.refuse.zeroHpMove";
   if (!hasCaptain) return "SDE.ship.refuse.noCaptain";
   if (!captainTurn) return "SDE.ship.refuse.notCaptainTurn";
   if (moved) return "SDE.ship.refuse.alreadyMoved";
@@ -250,6 +251,9 @@ export const moveFeet = (sys) => (sys?.properties?.fast ? 2 : 1) * NEAR_FEET;
  * Does HP at 0 start the 1d4-round sinking (PGWR p.118)? Only when it isn't
  * already sinking or sunk.
  */
+/** A hull at 0 HP (PGWR p.118): sinking, its countdown stopped, or sunk. Such a ship neither sails nor moves. */
+export const hullDown = (sys) => Number(sys?.hp?.value ?? 0) <= 0;
+
 export const startsSinking = (sys) => Number(sys?.hp?.value ?? 1) <= 0 && !sys?.sinking?.active;
 
 /**
@@ -272,6 +276,7 @@ export function sinkingTick(sinking, last, combat) {
  */
 export function sailRefusal(sys) {
   if (shipState(sys).key === "sunk") return "SDE.ship.refuse.sunkSail";
+  if (hullDown(sys)) return "SDE.ship.refuse.zeroHpSail";
   const need = Math.max(CREW_PROPERTY_MIN, Number(sys?.crew?.required ?? 0));
   if (sys?.properties?.crew && Number(sys?.derived?.crewAboard ?? 0) < need) return "SDE.ship.refuse.crewShort";
   return null;

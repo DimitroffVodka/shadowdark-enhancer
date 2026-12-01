@@ -194,7 +194,8 @@ A ship takes part in a fight when it has a token on the combat's scene, or
 someone in its Passengers, or a member of a party aboard it, is in the combat.
 
 A boat's tokens are linked to its actor, so a ship's token and its sheet are
-one ship. Boats made before this are linked when the GM next loads the world.
+one ship. Boats made before this are linked once, when the GM next loads the
+world; a boat you unlink yourself afterwards stays unlinked.
 A ship token already on a scene from before, not linked, is a ship of its own:
 open it from the token to see its HP and sinking, as with any unlinked token.
 In a fight on that scene the token stands for its ship, so the ship is never
@@ -206,9 +207,10 @@ Sinking runs itself (PGWR p.118). When the ship's HP reaches 0, by a siege
 hit, the sheet or a macro, it starts sinking: 1d4 rounds, rolled to chat. In
 combat each new round counts it down with a chat line, and at 0 it is **Sunk**.
 Going back a round doesn't count. A ship that isn't in the running fight keeps
-the Overview's **advance countdown**, which counts a round by hand; **begin
-sinking** and **stop sinking** stay for the GM, and a sunk ship can't sail or
-move.
+the Overview's **Next round**, which counts a round by hand; **Begin sinking
+(1d4)**, **Stop sinking** and **Sink chance (1:6)** stay for the GM. A ship at
+0 HP can't sail or Move, whether it is sinking, its countdown stopped, or sunk:
+**Repair** it first.
 
 **Unseaworthy** (PGWR p.118): when a travel day starts in a storm with the ship
 on an ocean or arctic sea hex, its sinking chance is rolled: 1 in 6 the first
@@ -306,8 +308,8 @@ Drop the actor token or sheet directly onto the **Riders** (mount) or
 **The ship won't sail, or stops mid-day.**
 Start day, a move under sail and Fast travel all say why: the ship has the Crew
 property and fewer than 4 trained crew aboard (fill **Hired crew** on the
-Overview, or give people on its Deck a crew role), or it has sunk (**Repair**
-it, or **stop sinking**). Boarding such a ship works and warns.
+Overview, or give people on its Deck a crew role), or it is at 0 HP, sinking or
+sunk (**Repair** it). Boarding such a ship works and warns.
 
 **The mount sheet looks like a plain NPC sheet.**
 The extra Riders, Inventory, and Mount tabs appear alongside standard NPC tabs.

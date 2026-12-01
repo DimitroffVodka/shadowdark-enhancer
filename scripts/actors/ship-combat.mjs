@@ -18,7 +18,7 @@ import { MODULE_ID } from "../shared/module-id.mjs";
 import { isActiveGM } from "../shared/gm-relay.mjs";
 import { ABOARD_FLAG } from "../party/party-core.mjs";
 import { Party } from "../party/party.mjs";
-import { thisRound, isCaptainTurn, moveRefusal, moveFeet, startsSinking, sinkingTick, shipState } from "./ship-rules.mjs";
+import { thisRound, isCaptainTurn, moveRefusal, moveFeet, startsSinking, sinkingTick, shipState, hullDown } from "./ship-rules.mjs";
 
 const BOAT = `${MODULE_ID}.boat`;
 const F = (key, data) => game.i18n.format(key, data);
@@ -48,6 +48,7 @@ export function shipMoveRefusal(boat) {
   return moveRefusal({
     combat,
     sunk: shipState(boat.system).key === "sunk",
+    down: hullDown(boat.system),
     hasCaptain: !!captainOf(boat.system),
     captainTurn: isCaptainTurn(boat.system.roles, boat.system.occupants, turnUuids()),
     moved: shipMoved(boat, combat),
@@ -137,7 +138,7 @@ async function onUpdateCombat(combat, changed, options) {
   if (options?.direction === -1) return;
   const turn = turnUuids(combat);
   for (const boat of boats) {
-    if (shipState(boat.system).key === "sunk" || !isCaptainTurn(boat.system.roles, boat.system.occupants, turn)) continue;
+    if (hullDown(boat.system) || !isCaptainTurn(boat.system.roles, boat.system.occupants, turn)) continue;
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor: boat }),
       content: `<p>${F("SDE.ship.chat.captainTurn", { name: esc(boat.name), captain: esc(combat.combatant?.name), feet: moveFeet(boat.system) })}</p>`,

@@ -22,6 +22,7 @@ test("moveRefusal: in combat, on the captain's turn, once a round", () => {
   assert.equal(moveRefusal(ok), null);
   assert.equal(moveRefusal({ ...ok, combat: null }), "SDE.ship.refuse.notInCombat");
   assert.equal(moveRefusal({ ...ok, sunk: true }), "SDE.ship.refuse.sunk");
+  assert.equal(moveRefusal({ ...ok, down: true }), "SDE.ship.refuse.zeroHpMove", "at 0 HP and sinking, the ship doesn't move");
   assert.equal(moveRefusal({ ...ok, hasCaptain: false }), "SDE.ship.refuse.noCaptain");
   assert.equal(moveRefusal({ ...ok, captainTurn: false }), "SDE.ship.refuse.notCaptainTurn");
   assert.equal(moveRefusal({ ...ok, moved: true }), "SDE.ship.refuse.alreadyMoved");
@@ -78,6 +79,9 @@ test("sailRefusal: Crew needs 4+ trained crew aboard, a sunk ship never sails", 
   assert.equal(sailRefusal({ ...galleon(4), crew: { required: 6 } }), "SDE.ship.refuse.crewShort");
   assert.equal(sailRefusal({ ...galleon(0), properties: { crew: false } }), null);
   assert.equal(sailRefusal(galleon(10, { hp: { value: 0, max: 80 }, sinking: { active: true, roundsRemaining: 0 } })), "SDE.ship.refuse.sunkSail");
+  // At 0 HP and still counting down, or with the countdown stopped, the hull is down: no sailing either.
+  assert.equal(sailRefusal(galleon(10, { hp: { value: 0, max: 80 }, sinking: { active: true, roundsRemaining: 2 } })), "SDE.ship.refuse.zeroHpSail");
+  assert.equal(sailRefusal(galleon(10, { hp: { value: 0, max: 80 }, sinking: { active: false, roundsRemaining: 0 } })), "SDE.ship.refuse.zeroHpSail");
 });
 
 test("unseaworthyCheck: a storm on the open sea rolls a cumulative 1:6, once per storm", () => {
