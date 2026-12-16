@@ -31,7 +31,7 @@ import { MODULE_ID } from "../shared/module-id.mjs";
 import { SessionRecap } from "../session-recap/session-recap.mjs";
 import { esc } from "../shared/esc.mjs";
 import { addToPurse } from "../shared/coins.mjs";
-import { relayToGM, authorizeActorFor, refuseQuery, registerQuery } from "../shared/gm-relay.mjs";
+import { relayToGM, authorizeActorFor, refuseQuery, registerQuery, isActiveGM } from "../shared/gm-relay.mjs";
 import { compactCard } from "../shared/chat-cards.mjs";
 import { replaceModuleFlag } from "../shared/module-flags.mjs";
 import { L } from "../shared/i18n.mjs";
@@ -146,7 +146,7 @@ export const ItemDrops = {
     Hooks.on("preUpdateToken", (doc) => (!game.user.isGM && doc.getFlag(MODULE_ID, PILE_FLAG) ? false : undefined));
     // A pile the GM deletes by hand takes its record with it.
     Hooks.on("deleteToken", (doc) => {
-      if (!game.users.activeGM?.isSelf || !doc.getFlag(MODULE_ID, PILE_FLAG)) return;
+      if (!isActiveGM() || !doc.getFlag(MODULE_ID, PILE_FLAG)) return;
       if (doc.parent?.getFlag(MODULE_ID, pileKey(doc.id)) !== undefined) doc.parent.unsetFlag(MODULE_ID, pileKey(doc.id));
     });
 
@@ -543,7 +543,9 @@ export const ItemDrops = {
         sight: { enabled: false },
         flags: { [MODULE_ID]: { [PILE_FLAG]: true } },
       }], { keepId: true });
-      return token ?? null;
+      // A preCreateToken veto resolves empty rather than throwing.
+      if (!token) throw new Error("token creation was refused");
+      return token;
     } catch (err) {
       console.error(`${MODULE_ID} | item drop: the pile could not be placed`, err);
       await scene.unsetFlag(MODULE_ID, pileKey(id)).catch(() => {});
@@ -658,6 +660,11 @@ export const ItemDrops = {
     const key = pileKey(pileId);
     // A pile's record sits on its own scene; an old pile's on whichever scene it was dropped on.
     const recordScene = legacy ? game.scenes.find((s) => s.getFlag(MODULE_ID, key)) : game.scenes.get(sceneId);
+    // A pile pays only while its own token stands: a record alone (an old pile's, a vetoed drop's) is not a pile.
+    const pileToken = legacy ? null : recordScene?.tokens.get(tokenId);
+    if (!legacy && !(pileToken && !pileToken.actorId && pileToken.getFlag?.(MODULE_ID, PILE_FLAG))) {
+      return { ok: false, error: L("SDE.loot.itemDrops.error.pileGone") };
+    }
     // An old pile dropped before the scene record existed: only a GM is trusted with what the pile's own flags say.
     const held = recordScene?.getFlag(MODULE_ID, key) ?? (legacy && requester?.isGM
       ? { coins: legacy.getFlag(MODULE_ID, "droppedCoinData"), item: legacy.getFlag(MODULE_ID, "droppedItemData") }
@@ -735,8 +742,9 @@ export const ItemDrops = {
     }
 
     // Remove the pile: only a token that is this pile, never one the request merely names.
-    const token = (game.scenes.get(sceneId) || canvas.scene)?.tokens.get(tokenId);
-    if (token && (legacy ? token.actorId === legacy.id : token.getFlag?.(MODULE_ID, PILE_FLAG))) await token.delete();
+    const legacyToken = legacy ? (game.scenes.get(sceneId) || canvas.scene)?.tokens.get(tokenId) : null;
+    const token = pileToken ?? (legacyToken?.actorId === legacy?.id ? legacyToken : null);
+    await token?.delete();
     await legacy?.delete();
     await recordScene?.unsetFlag(MODULE_ID, key);
 

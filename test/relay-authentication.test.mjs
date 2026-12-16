@@ -724,3 +724,33 @@ test("a refusal from the transfer reaches the player, not just the GM", async ()
     restore();
   }
 });
+
+test("EXPLOIT: a pickup naming a record whose pile token does not stand pays nothing", async () => {
+  // An old pile's record is keyed by its actor id; a forged request passed that id off as a pile token's.
+  const recipient = makeActor({ id: "pc1", name: "Vella's PC", ownerId: PLAYER.id });
+  const { ItemDrops, scene } = await itemDropHarness({ actors: { pc1: recipient } });
+  scene.flags["pile-old1"] = { coins: { gp: 5, sp: 0, cp: 0 } };
+  const made = [];
+  pickupStubs(made);
+  let paid = 0;
+  recipient.system = { coins: { gp: 0, sp: 0, cp: 0 } };
+  recipient.update = async () => { paid += 1; };
+
+  const reply = await ItemDrops._handlePickup({ tokenId: "old1", actorId: null, recipientId: "pc1", sceneId: "scene1" }, PLAYER);
+  assert.equal(reply.ok, false);
+  assert.equal(paid, 0, "nothing paid from a record with no pile token");
+  assert.deepEqual(scene.flags["pile-old1"], { coins: { gp: 5, sp: 0, cp: 0 } }, "and the old pile's record is untouched");
+});
+
+test("a pile whose token creation is vetoed leaves no record behind", async () => {
+  const dagger = makeItem({ id: "item1", name: "Dagger", quantity: 2 });
+  const mine = makeActor({ id: "pc1", name: "Vella's PC", ownerId: PLAYER.id, items: [dagger] });
+  const { ItemDrops, scene } = await itemDropHarness({ actors: { pc1: mine } });
+  scene.createEmbeddedDocuments = async () => [];   // a preCreateToken veto resolves empty, it does not throw
+  globalThis.game.i18n = { localize: (k) => k, format: (k) => k };
+
+  const reply = await ItemDrops._createDroppedItemToken({ sourceActorId: "pc1", sourceItemId: "item1", dropQty: 2, x: 0, y: 0, sceneId: "scene1" }, PLAYER);
+  assert.equal(reply.ok, false);
+  assert.equal(dagger.deleted, false, "the dagger stays on the sheet");
+  assert.equal(scene.piles().length, 0, "and no record is left to cash");
+});

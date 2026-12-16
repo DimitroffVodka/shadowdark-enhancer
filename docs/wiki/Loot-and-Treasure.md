@@ -97,10 +97,18 @@ Post the hoard to chat and **the first player to click Claim takes it**.
 becomes a pickup-able token and the coins a pile, clustered at your controlled
 token (or the viewport centre).
 
-Players walk over and grab what they want from the token HUD's pick-up button, so
-loot division happens in the fiction rather than in a dialog. This uses the same
-token-HUD pickup players already use for **Drop Coins…** piles and for items they
-drag onto the map themselves.
+Players walk over and grab what they want: a player clicks a pile and confirms
+**Pick up**, so loot division happens in the fiction rather than in a dialog. The
+GM picks a pile up from its token HUD. This is the same pickup used for **Drop
+Coins…** piles and for items players drag onto the map themselves.
+
+A pile is a token with nothing behind it in the Actors sidebar. Players can't
+move or edit it; it hides under fog and from the GM's hide toggle like any token.
+Deleting the token deletes the pile. Piles dropped before version 0.27 were NPC
+actors; they still pick up from the token HUD.
+
+With **Item Piles** active, dragging an item onto the map is left to Item Piles,
+which makes its own pile. The Loot Generator's drops still make Enhancer piles.
 
 ### Direct delivery
 
@@ -330,8 +338,8 @@ If you prefer a single consolidated drop card per battle:
    defeated NPC**. That NPC's custom loot table settings still apply.
 
 You can also use the **Drop Coins…** button to drop a coin pile directly onto
-the canvas as a token. Characters can pick up coins using the token HUD without
-generating a chat card.
+the canvas as a token. A player picks it up by clicking it, the GM from its token
+HUD, without generating a claim card.
 
 ---
 
