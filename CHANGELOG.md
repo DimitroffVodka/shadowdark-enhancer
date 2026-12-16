@@ -11,6 +11,8 @@
 
 ### Changed
 
+- **Dropped loot no longer makes an actor.** A pile dropped on the map, by a player from a sheet or by the GM from the Loot Generator, is now a token with nothing in the Actors sidebar behind it. Players pick one up by clicking it, the GM through the Token HUD as before; players can no longer move a pile. Piles dropped before this still pick up the old way.
+- **Item Drops steps aside for Item Piles.** With Item Piles active, dragging an item onto the map makes an Item Piles pile again, with coins and all, instead of the Enhancer's pickup token.
 - **Sailing comes from boarding, not from the boat's Passengers list.** Start day no longer reads sailing from every member being in one boat's Passengers, and its dialog no longer picks a boat; a party sails when it has boarded a ship. Start travel with only a ship's token selected is refused with a note to board it from the party sheet. Macros: `rules.terrainCost` gains `sailing`, `overland.startDay` ignores `boatUuid` (API 1.38.0). (#602)
 
 ### Fixed

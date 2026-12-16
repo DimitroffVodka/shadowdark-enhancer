@@ -2,7 +2,11 @@
  * Shadowdark Enhancer — Item Drops
  *
  * Players drag items from their inventory onto the canvas to create
- * pickup-able item tokens. Other characters can pick them up via TokenHUD.
+ * pickup-able item tokens. A pile is a token with no actor behind it: a player
+ * picks it up by clicking it, the GM through the Token HUD. Piles from before
+ * 0.27 were NPC actors and still pick up the old way.
+ *
+ * With Item Piles active this module leaves item drops to it.
  *
  * Light sources (torch, lantern, candle…) are excluded — the Shadowdark
  * system's own `dropCanvasData` hook (DropLightsourceHooks) already turns
@@ -27,16 +31,24 @@ import { MODULE_ID } from "../shared/module-id.mjs";
 import { SessionRecap } from "../session-recap/session-recap.mjs";
 import { esc } from "../shared/esc.mjs";
 import { addToPurse } from "../shared/coins.mjs";
-import { relayToGM, authorizeActorFor, refuseQuery, registerQuery } from "../shared/gm-relay.mjs";
+import { relayToGM, authorizeActorFor, refuseQuery, registerQuery, isActiveGM } from "../shared/gm-relay.mjs";
 import { compactCard } from "../shared/chat-cards.mjs";
 import { replaceModuleFlag } from "../shared/module-flags.mjs";
 import { L } from "../shared/i18n.mjs";
 
 /**
- * Scene flag holding what a pile really holds. Every player owns a pile actor (the Token HUD pickup button needs it),
- * so its own flags are theirs to rewrite; pickup trusts only this copy, on a scene only a GM can write.
+ * Scene flag holding what a pile really holds, keyed by the pile token's id (an old pile's actor id). Every player
+ * owns a token with no actor, so its own flags are theirs to rewrite; pickup trusts only this copy, on a scene only
+ * a GM can write.
  */
-const pileKey = (actorId) => `pile-${actorId}`;
+const pileKey = (id) => `pile-${id}`;
+
+/** Token flag marking a pile token. */
+const PILE_FLAG = "pile";
+
+/** An old pile is an NPC actor carrying one of these flags. */
+const legacyPileActor = (actor) =>
+  (actor?.getFlag?.(MODULE_ID, "droppedItem") || actor?.getFlag?.(MODULE_ID, "droppedCoins")) ? actor : null;
 
 
 /* -------------------------------------------- */
@@ -128,6 +140,16 @@ export const ItemDrops = {
     // Hook: add pickup button to TokenHUD for dropped items
     Hooks.on("renderTokenHUD", (hud, html, tokenData) => this._onRenderTokenHUD(hud, html, tokenData));
 
+    // A player has no HUD on a token with no actor (core asks for actor ownership), so clicking the pile offers it.
+    Hooks.on("controlToken", (token, controlled) => this._onControlToken(token, controlled));
+    // Every player owns a pile token; none of them should move or edit it.
+    Hooks.on("preUpdateToken", (doc) => (!game.user.isGM && doc.getFlag(MODULE_ID, PILE_FLAG) ? false : undefined));
+    // A pile the GM deletes by hand takes its record with it.
+    Hooks.on("deleteToken", (doc) => {
+      if (!isActiveGM() || !doc.getFlag(MODULE_ID, PILE_FLAG)) return;
+      if (doc.parent?.getFlag(MODULE_ID, pileKey(doc.id)) !== undefined) doc.parent.unsetFlag(MODULE_ID, pileKey(doc.id));
+    });
+
     // Player requests (they can't create actors/tokens) arrive as authenticated
     // queries. Registered on every client; only the one a query is addressed to
     // runs the handler, so a second GM or the always-on Bridge client can't
@@ -196,6 +218,8 @@ export const ItemDrops = {
   _onDropCanvas(canvas, data) {
     if (data.type !== "Item") return;
     if (!game.settings.get(MODULE_ID, "itemDropsEnabled")) return;
+    // Item Piles makes its own piles from the same drop; two systems on one drop only fight.
+    if (game.modules.get("item-piles")?.active) return;
 
     const item = this._resolveDroppedItemSync(data);
     if (!item) return;
@@ -379,52 +403,8 @@ export const ItemDrops = {
     // The dropped token carries exactly the quantity that was dropped.
     if (itemData.system) itemData.system.quantity = qtyToDrop;
 
-    // Create a temporary NPC actor to represent the dropped item.
-    // Owner permission for all players so anyone can interact with the
-    // Token HUD pickup button and pick up the item.
-    const actor = await Actor.create({
-      name: itemData.name,
-      type: "NPC",
-      img: itemData.img || "icons/svg/item-bag.svg",
-      ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER },
-      prototypeToken: {
-        name: itemData.name,
-        texture: { src: itemData.img || "icons/svg/item-bag.svg" },
-        width: 0.5,
-        height: 0.5,
-        disposition: CONST.TOKEN_DISPOSITIONS.NEUTRAL,
-        actorLink: true,
-      },
-      flags: {
-        [MODULE_ID]: {
-          droppedItem: true,
-          droppedItemData: itemData,
-          droppedBy: sourceActorId,
-        },
-      },
-    });
-
-    if (!actor) return failed;
-
-    // Place token on the scene — explicitly set texture to the item's icon
-    const tokenImg = itemData.img || "icons/svg/item-bag.svg";
-    try {
-      await scene.createEmbeddedDocuments("Token", [{
-        actorId: actor.id,
-        name: itemData.name,
-        texture: { src: tokenImg },
-        x: x - 25, // Center the 0.5-size token
-        y: y - 25,
-        width: 0.5,
-        height: 0.5,
-      }]);
-      await replaceModuleFlag(scene, pileKey(actor.id), { item: itemData });
-    } catch (err) {
-      // Only the pile actor this call made is removed; the item never left the character.
-      console.error(`${MODULE_ID} | item drop: the pile could not be placed`, err);
-      await actor.delete?.().catch(() => {});
-      return failed;
-    }
+    const img = itemData.img || "icons/svg/item-bag.svg";
+    if (!(await this._placePile(scene, { name: itemData.name, img, x, y }, { item: itemData }))) return failed;
 
     // Now take it from the source actor (or lower its quantity). World/compendium
     // drops carry no source actor, so there is nothing to take from.
@@ -531,39 +511,46 @@ export const ItemDrops = {
     if (dropX == null || dropY == null) ({ x: dropX, y: dropY } = this.defaultDropPoint(scene));
 
     const label = _coinLabel(coinData);
-    const actor = await Actor.create({
-      name: label,
-      type: "NPC",
-      img: COIN_IMG,
-      ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER },
-      prototypeToken: {
-        name: label,
-        texture: { src: COIN_IMG },
-        width: 0.5,
-        height: 0.5,
-        disposition: CONST.TOKEN_DISPOSITIONS.NEUTRAL,
-        actorLink: true,
-      },
-      flags: {
-        [MODULE_ID]: { droppedCoins: true, droppedCoinData: coinData, droppedSource: source },
-      },
-    });
-
-    const half = (scene.grid?.size ?? 100) * 0.25; // centre the 0.5-size token
-    await scene.createEmbeddedDocuments("Token", [{
-      actorId: actor.id,
-      name: label,
-      texture: { src: COIN_IMG },
-      x: Math.round(dropX - half),
-      y: Math.round(dropY - half),
-      width: 0.5,
-      height: 0.5,
-    }]);
-    await replaceModuleFlag(scene, pileKey(actor.id), { coins: coinData });
+    const token = await this._placePile(scene, { name: label, img: COIN_IMG, x: dropX, y: dropY }, { coins: coinData, source });
+    if (!token) return null;
 
     console.log(`${MODULE_ID} | Coins dropped: ${label} on ${scene.name}`);
     await this._revealDrop(scene, dropX, dropY);
-    return actor;
+    return token;
+  },
+
+  /**
+   * Put a pile on the scene: a half-square token with no actor, centred on (x, y). The record is written first and
+   * the token made with that id, so a pile never stands without what it holds; a token that fails takes its record
+   * back out. Returns the token document, or null.
+   */
+  async _placePile(scene, { name, img, x, y }, record) {
+    const id = foundry.utils.randomID();
+    const half = (scene.grid?.size ?? 100) * 0.25;
+    try {
+      await replaceModuleFlag(scene, pileKey(id), record);
+      const [token] = await scene.createEmbeddedDocuments("Token", [{
+        _id: id,
+        name,
+        texture: { src: img },
+        x: Math.round(x - half),
+        y: Math.round(y - half),
+        width: 0.5,
+        height: 0.5,
+        disposition: CONST.TOKEN_DISPOSITIONS.NEUTRAL,
+        displayName: CONST.TOKEN_DISPLAY_MODES?.HOVER,
+        // Every player owns a token with no actor: a pile that could see would light their view.
+        sight: { enabled: false },
+        flags: { [MODULE_ID]: { [PILE_FLAG]: true } },
+      }], { keepId: true });
+      // A preCreateToken veto resolves empty rather than throwing.
+      if (!token) throw new Error("token creation was refused");
+      return token;
+    } catch (err) {
+      console.error(`${MODULE_ID} | item drop: the pile could not be placed`, err);
+      await scene.unsetFlag(MODULE_ID, pileKey(id)).catch(() => {});
+      return null;
+    }
   },
 
   /* -------------------------------------------- */
@@ -573,13 +560,9 @@ export const ItemDrops = {
   _onRenderTokenHUD(hud, html, _tokenData) {
     if (!game.settings.get(MODULE_ID, "itemDropsEnabled")) return;
 
+    // Only show pickup button for pile tokens (old piles are flagged actors)
     const token = hud.object;
-    const actor = token?.actor;
-    if (!actor) return;
-
-    // Only show pickup button for dropped-item or dropped-coin tokens
-    const isCoins = !!actor.getFlag(MODULE_ID, "droppedCoins");
-    if (!actor.getFlag(MODULE_ID, "droppedItem") && !isCoins) return;
+    if (!token?.document?.getFlag(MODULE_ID, PILE_FLAG) && !legacyPileActor(token?.actor)) return;
 
     const el = html instanceof jQuery ? html[0] : html;
     const col = el.querySelector(".col.right") || el.querySelector(".right");
@@ -588,46 +571,65 @@ export const ItemDrops = {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "control-icon sde-hud-btn";
-    const tip = L("SDE.loot.itemDrops.pickUpTip", { name: actor.name });
+    const tip = L("SDE.loot.itemDrops.pickUpTip", { name: token.document.name });
     btn.dataset.tooltip = tip;
     btn.setAttribute("aria-label", tip);
     btn.innerHTML = `<i class="fas fa-hand-holding" style="font-size:1.2em;" inert></i>`;
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
-
-      // Find the player's character to receive the item
-      const recipient = this._getRecipientActor();
-      if (!recipient) {
-        ui.notifications.warn(L("SDE.loot.itemDrops.notify.noCharacter"));
-        return;
-      }
-
-      const request = {
-        tokenId: token.id,
-        actorId: actor.id,
-        recipientId: recipient.id,
-        sceneId: canvas.scene.id,
-      };
-      if (game.user.isGM) await this._handlePickup(request);
-      else await relayToGM(DROP_QUERY, { action: "itemDrop:pickup", ...request }, { label: L(DROP_RELAY_LABEL) });
-
-      // Close the HUD
       canvas.hud.token.clear();
+      await this._requestPickup(token);
     });
 
     col.appendChild(btn);
   },
 
+  /** A player who clicks a pile is asked whether to pick it up; the pile never stays selected. */
+  async _onControlToken(token, controlled) {
+    if (!controlled || game.user.isGM || !token?.document?.getFlag(MODULE_ID, PILE_FLAG)) return;
+    if (!game.settings.get(MODULE_ID, "itemDropsEnabled")) return;
+    token.release();
+    const name = Handlebars.escapeExpression(token.document.name ?? "");
+    const yes = await foundry.applications.api.DialogV2.confirm({
+      classes: ["sde-ui", "sde-dialog"],
+      window: { title: "SDE.loot.itemDrops.pickUpTitle" },
+      content: `<p>${L("SDE.loot.itemDrops.pickUpPrompt", { name: `<strong>${name}</strong>` })}</p>`,
+      yes: { default: true },
+      rejectClose: false,
+    }).catch(() => false);
+    if (yes) await this._requestPickup(token);
+  },
+
+  /** Ask for a pile to go to this user's character: run here for a GM, relayed to the GM for a player. */
+  async _requestPickup(token) {
+    const recipient = this._getRecipientActor();
+    if (!recipient) {
+      ui.notifications.warn(L("SDE.loot.itemDrops.notify.noCharacter"));
+      return;
+    }
+    const request = {
+      tokenId: token.id,
+      actorId: legacyPileActor(token.actor)?.id ?? null,
+      recipientId: recipient.id,
+      sceneId: token.document.parent?.id ?? canvas.scene.id,
+    };
+    if (game.user.isGM) await this._handlePickup(request);
+    else await relayToGM(DROP_QUERY, { action: "itemDrop:pickup", ...request }, { label: L(DROP_RELAY_LABEL) });
+  },
+
   /**
    * Transfer the dropped item OR coin pile to the recipient and clean up.
-   * GM-only execution. Branches on the temp actor's flags.
+   * GM-only execution. A pile is its token (`tokenId`); an old pile is its actor (`actorId`).
    */
   async _handlePickup(data, requester = game.user) {
     const { tokenId, actorId, recipientId, sceneId } = data;
+    const gone = { ok: false, error: L("SDE.loot.itemDrops.error.pileGone") };
 
-    const dropActor = game.actors.get(actorId);
-    if (!dropActor) return { ok: false, error: L("SDE.loot.itemDrops.error.pileGone") };
+    const legacy = actorId ? game.actors.get(actorId) : null;
+    if (actorId && !legacy) return gone;
+    const pileId = actorId || tokenId;
+    if (!pileId) return gone;
 
     // CHECK UNCONDITIONALLY. The recipient id comes off the wire, and the old
     // `if (userId && userId !== game.userId)` shape meant a payload naming a GM
@@ -644,24 +646,30 @@ export const ItemDrops = {
     // exclusion (JS is single-threaded; the set is claimed synchronously
     // before any await).
     this._pickupInFlight ??= new Set();
-    if (this._pickupInFlight.has(actorId)) return { ok: false, error: L("SDE.loot.itemDrops.error.pickupInFlight") };
-    this._pickupInFlight.add(actorId);
+    if (this._pickupInFlight.has(pileId)) return { ok: false, error: L("SDE.loot.itemDrops.error.pickupInFlight") };
+    this._pickupInFlight.add(pileId);
     try {
-      return (await this._doPickup(dropActor, recipient, tokenId, sceneId, requester)) ?? { ok: true };
+      return (await this._doPickup({ pileId, legacy, tokenId, sceneId }, recipient, requester)) ?? { ok: true };
     } finally {
-      this._pickupInFlight.delete(actorId);
+      this._pickupInFlight.delete(pileId);
     }
   },
 
   /** Inner pickup body, run under the in-flight lock in `_handlePickup`. */
-  async _doPickup(dropActor, recipient, tokenId, sceneId, requester = game.user) {
-    const key = pileKey(dropActor.id);
-    const recordScene = game.scenes.find((s) => s.getFlag(MODULE_ID, key));
-    // A pile dropped before the scene record existed: only a GM is trusted with what the pile's own flags say.
-    const held = recordScene?.getFlag(MODULE_ID, key) ?? (requester?.isGM
-      ? { coins: dropActor.getFlag(MODULE_ID, "droppedCoinData"), item: dropActor.getFlag(MODULE_ID, "droppedItemData") }
+  async _doPickup({ pileId, legacy, tokenId, sceneId }, recipient, requester = game.user) {
+    const key = pileKey(pileId);
+    // A pile's record sits on its own scene; an old pile's on whichever scene it was dropped on.
+    const recordScene = legacy ? game.scenes.find((s) => s.getFlag(MODULE_ID, key)) : game.scenes.get(sceneId);
+    // A pile pays only while its own token stands: a record alone (an old pile's, a vetoed drop's) is not a pile.
+    const pileToken = legacy ? null : recordScene?.tokens.get(tokenId);
+    if (!legacy && !(pileToken && !pileToken.actorId && pileToken.getFlag?.(MODULE_ID, PILE_FLAG))) {
+      return { ok: false, error: L("SDE.loot.itemDrops.error.pileGone") };
+    }
+    // An old pile dropped before the scene record existed: only a GM is trusted with what the pile's own flags say.
+    const held = recordScene?.getFlag(MODULE_ID, key) ?? (legacy && requester?.isGM
+      ? { coins: legacy.getFlag(MODULE_ID, "droppedCoinData"), item: legacy.getFlag(MODULE_ID, "droppedItemData") }
       : null);
-    if (!held) return { ok: false, error: L("SDE.loot.itemDrops.error.gmPickup") };
+    if (!held) return { ok: false, error: L(legacy ? "SDE.loot.itemDrops.error.gmPickup" : "SDE.loot.itemDrops.error.pileGone") };
     const coinData = held.coins, itemData = held.item;
     if (!coinData && !itemData) return;
 
@@ -680,10 +688,10 @@ export const ItemDrops = {
         "system.coins.cp": next.cp,
       });
       cardLabel = _coinLabel(coinData);
-      cardImg = dropActor.img || COIN_IMG;
+      cardImg = legacy?.img || COIN_IMG;
       recapEntry = {
         type: "currency", player: recipient.name, detail: cardLabel,
-        source: dropActor.getFlag(MODULE_ID, "droppedSource") ?? L("SDE.loot.itemDrops.recapSource"),
+        source: (legacy ? legacy.getFlag(MODULE_ID, "droppedSource") : held.source) ?? L("SDE.loot.itemDrops.recapSource"),
         coins: { gp: coinData.gp ?? 0, sp: coinData.sp ?? 0, cp: coinData.cp ?? 0 },
       };
     } else {
@@ -733,11 +741,11 @@ export const ItemDrops = {
       };
     }
 
-    // Remove the token from the scene, then delete the temporary actor
-    const scene = game.scenes.get(sceneId) || canvas.scene;
-    const token = scene.tokens.get(tokenId);
-    if (token) await token.delete();
-    await dropActor.delete();
+    // Remove the pile: only a token that is this pile, never one the request merely names.
+    const legacyToken = legacy ? (game.scenes.get(sceneId) || canvas.scene)?.tokens.get(tokenId) : null;
+    const token = pileToken ?? (legacyToken?.actorId === legacy?.id ? legacyToken : null);
+    await token?.delete();
+    await legacy?.delete();
     await recordScene?.unsetFlag(MODULE_ID, key);
 
     // Notify + chat card

@@ -49,3 +49,22 @@ test("a drop on a scene the GM is not viewing is left alone", async () => {
   await ItemDrops._revealDrop({ id: "other" }, 10, 10);
   assert.equal(pings.length, 0);
 });
+
+test("an item drop is left to Item Piles when it is active, and claimed when it is not", async () => {
+  const { ItemDrops } = await drops({ scene: { id: "s1" } });
+  const sword = { type: "Weapon", name: "Sword", isLight: () => false, actor: null };
+  globalThis.fromUuidSync = () => sword;
+  const handled = [];
+  const real = ItemDrops._handleItemDrop;
+  ItemDrops._handleItemDrop = async (...args) => { handled.push(args); };
+  try {
+    globalThis.game.modules = { get: (id) => (id === "item-piles" ? { active: true } : undefined) };
+    assert.equal(ItemDrops._onDropCanvas({}, { type: "Item", uuid: "Item.x" }), undefined, "the drop goes on to Item Piles");
+    assert.equal(handled.length, 0);
+    globalThis.game.modules = { get: () => undefined };
+    assert.equal(ItemDrops._onDropCanvas({}, { type: "Item", uuid: "Item.x" }), false, "without it the Enhancer makes the pile");
+    assert.equal(handled.length, 1);
+  } finally {
+    ItemDrops._handleItemDrop = real;
+  }
+});

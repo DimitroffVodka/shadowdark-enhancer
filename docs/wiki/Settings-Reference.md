@@ -252,7 +252,7 @@ See [Crawl Strip and Crawl Bar](Crawl-Strip-and-Crawl-Bar.md#overland-travel).
 | **Loot drop mode** | `Per defeated NPC` | **Per defeated NPC**: each rolls separately. **Per encounter**: one pooled roll at highest NPC level. |
 | **Loot drop chance (%)** | `50` | Drop percentage chance on combat end (mode-dependent). |
 | **Monster loot overrides** *(menu)* | — | GM-only list (**Review Monsters**) of every world NPC with its loot table and drop chance, editable inline. |
-| **Item Drops** | on | Allows dragging items from sheets onto the canvas as pickup tokens. |
+| **Item Drops** | on | Allows dragging items from sheets onto the canvas as pickup tokens: players click a pile to pick it up, the GM uses its token HUD. Off while Item Piles is active, which makes its own piles. |
 | **Treasure XP threshold — normal (gp)** | `10` | Loot worth at least this much is suggested as 1 XP when dragged into Party XP. Nothing is awarded automatically. |
 | **Treasure XP threshold — fabulous (gp)** | `150` | Loot worth at least this much is suggested as 3 XP in Party XP. Magic items count as fabulous regardless of value. |
 | **Magic item unique-feature chance (%)** | `100` | Percent chance generated magic items gain unique features. |

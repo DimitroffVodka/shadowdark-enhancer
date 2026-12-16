@@ -137,6 +137,8 @@ async function itemDropHarness({ actors = {} } = {}) {
     id: "scene1", flags,
     createEmbeddedDocuments: async (_type, docs) => { created.tokens.push(...docs); return docs; },
     tokens: { get: () => null },
+    /** What each pile records, in the order they were made. */
+    piles: () => Object.entries(flags).filter(([k]) => k.startsWith("pile-")).map(([, v]) => v),
     getFlag: (m, k) => (m === "shadowdark-enhancer" ? flags[k] : undefined),
     update: async (changes) => {
       for (const [path, v] of Object.entries(changes)) flags[path.replace("flags.shadowdark-enhancer.", "")] = v;
@@ -147,7 +149,7 @@ async function itemDropHarness({ actors = {} } = {}) {
 
   globalThis.foundry = {
     applications: { handlebars: { renderTemplate: async () => "" } },
-    utils: { deepClone: (o) => structuredClone(o) },
+    utils: { deepClone: (o) => structuredClone(o), randomID: () => `pile${created.tokens.length}${Math.random().toString(36).slice(2, 8)}` },
   };
   globalThis.CONST = {
     DOCUMENT_OWNERSHIP_LEVELS: { OWNER },
@@ -170,16 +172,6 @@ async function itemDropHarness({ actors = {} } = {}) {
 
   const { ItemDrops } = await import("../scripts/loot/item-drops.mjs");
   return { ItemDrops, created, scene };
-}
-
-/** A pile actor as `_createDroppedItemToken` made it, with the module's flags readable and writable by its owner. */
-function pileActor(created) {
-  const a = created.actors[0];
-  return Object.assign(makeActor({ id: a.id, name: a.name, type: "NPC" }), {
-    flags: a.flags, img: a.img,
-    getFlag: (m, k) => a.flags[m]?.[k],
-    async delete() { this.deleted = true; },
-  });
 }
 
 test("EXPLOIT: a player cannot fabricate an item into a world Actor and Scene Token", async () => {
@@ -225,7 +217,7 @@ test("the drop path re-reads the item off the actor instead of trusting the payl
   // the image and the quantity. Every one must come from the document.
   const dagger = makeItem({ id: "item1", name: "Dagger", quantity: 2, cost: { gp: 1, sp: 0, cp: 0 } });
   const mine = makeActor({ id: "pc1", name: "Vella's PC", ownerId: PLAYER.id, items: [dagger] });
-  const { ItemDrops, created } = await itemDropHarness({ actors: { pc1: mine } });
+  const { ItemDrops, created, scene } = await itemDropHarness({ actors: { pc1: mine } });
 
   const reply = await ItemDrops._createDroppedItemToken({
     sourceActorId: "pc1", sourceItemId: "item1",
@@ -238,37 +230,83 @@ test("the drop path re-reads the item off the actor instead of trusting the payl
   }, PLAYER);
 
   assert.equal(reply.ok, true, "an owned drop still works");
-  const dropped = created.actors[0];
+  const [dropped] = created.tokens;
+  assert.equal(created.actors.length, 0, "a pile is a token with no actor");
+  assert.equal(dropped.actorId, undefined);
   assert.equal(dropped.name, "Dagger", "the payload's name must be ignored");
-  assert.equal(dropped.img, "icons/svg/sword.svg", "and its image");
-  const carried = dropped.flags["shadowdark-enhancer"].droppedItemData;
+  assert.equal(dropped.texture.src, "icons/svg/sword.svg", "and its image");
+  assert.equal(dropped.sight.enabled, false, "a pile every player owns must not see for them");
+  const carried = scene.getFlag("shadowdark-enhancer", `pile-${dropped._id}`).item;
   assert.equal(carried.system.quantity, 2, "quantity is clamped to what the stack actually holds");
   assert.equal(carried.system.cost.gp, 1, "and the price comes off the document");
   assert.equal(dagger.deleted, true, "the whole stack left the sheet, so nothing was duped");
 });
 
-test("EXPLOIT: rewriting a dropped pile's own flags buys nothing at pickup", async () => {
-  // Every player owns a pile actor, so its flags are theirs to edit. Pickup must pay out what the GM recorded.
+/** Stub what a pickup touches after the gate: item creation, chat, notices, i18n, no session recap. */
+function pickupStubs(made) {
+  globalThis.Item = { create: async (d) => { made.push(d); } };
+  globalThis.ChatMessage = { create: async () => {}, getSpeaker: () => ({}) };
+  globalThis.ui = { notifications: { info: () => {}, warn: () => {} } };
+  globalThis.game.i18n = { localize: (k) => k, format: (k) => k };
+  globalThis.game.settings = { get: () => null };
+}
+
+/** A scene token stub that records its deletion. */
+function sceneToken({ id, actorId = null, pile = false }) {
+  return { id, actorId, deleted: false, getFlag: (_m, k) => (k === "pile" && pile ? true : undefined), async delete() { this.deleted = true; } };
+}
+
+test("a pile is picked up from the scene's record, and only the pile's own token goes", async () => {
   const dagger = makeItem({ id: "item1", name: "Dagger", quantity: 2 });
   const recipient = makeActor({ id: "pc1", name: "Vella's PC", ownerId: PLAYER.id, items: [dagger] });
   const { ItemDrops, created, scene } = await itemDropHarness({ actors: { pc1: recipient } });
   await ItemDrops._createDroppedItemToken({ sourceActorId: "pc1", sourceItemId: "item1", dropQty: 2, x: 0, y: 0, sceneId: "scene1" }, PLAYER);
-
-  const pile = pileActor(created);
-  pile.flags["shadowdark-enhancer"].droppedItemData = { name: "Sword +3", type: "Weapon", system: { quantity: 50 } };
+  const pileId = created.tokens[0]._id;
+  const pile = sceneToken({ id: pileId, pile: true });
+  const bystander = sceneToken({ id: "pcToken", actorId: "pc1" });
+  scene.tokens = { get: (id) => ({ [pileId]: pile, pcToken: bystander }[id] ?? null) };
   const made = [];
   recipient.items.filter = () => [];
-  globalThis.Item = { create: async (d) => { made.push(d); } };
-  globalThis.ChatMessage = { create: async () => {}, getSpeaker: () => ({}) };
-  globalThis.ui = { notifications: { info: () => {}, warn: () => {} } };
-  globalThis.game.actors = { get: (id) => ({ pc1: recipient, [pile.id]: pile }[id] ?? null) };
-  globalThis.game.i18n = { localize: (k) => k, format: (k) => k };
-  globalThis.game.settings = { get: () => null };   // no session recap running
+  pickupStubs(made);
 
-  const reply = await ItemDrops._handlePickup({ tokenId: "t1", actorId: pile.id, recipientId: "pc1", sceneId: "scene1" }, PLAYER);
+  // A crafted request naming someone's token is refused: it is no pile, so it has no record.
+  const wrong = await ItemDrops._handlePickup({ tokenId: "pcToken", actorId: null, recipientId: "pc1", sceneId: "scene1" }, PLAYER);
+  assert.equal(wrong.ok, false);
+  assert.equal(bystander.deleted, false);
+
+  const reply = await ItemDrops._handlePickup({ tokenId: pileId, actorId: null, recipientId: "pc1", sceneId: "scene1" }, PLAYER);
   assert.equal(reply.ok, true);
   assert.deepEqual(made.map((d) => [d.name, d.system.quantity]), [["Dagger", 1], ["Dagger", 1]], "the recorded two daggers, one per slot");
-  assert.equal(scene.getFlag("shadowdark-enhancer", `pile-${pile.id}`), undefined, "the record goes with the pile");
+  assert.equal(pile.deleted, true);
+  assert.equal(scene.getFlag("shadowdark-enhancer", `pile-${pileId}`), undefined, "the record goes with the pile");
+
+  const again = await ItemDrops._handlePickup({ tokenId: pileId, actorId: null, recipientId: "pc1", sceneId: "scene1" }, PLAYER);
+  assert.equal(again.ok, false, "a pile pays out once");
+});
+
+test("EXPLOIT: rewriting an old pile actor's own flags buys nothing at pickup", async () => {
+  // Every player owns an old pile actor, so its flags are theirs to edit. Pickup must pay out what the GM recorded.
+  const recipient = makeActor({ id: "pc1", name: "Vella's PC", ownerId: PLAYER.id });
+  const pile = Object.assign(makeActor({ id: "old1", name: "Dagger", type: "NPC" }), {
+    flags: { "shadowdark-enhancer": { droppedItem: true, droppedItemData: { name: "Sword +3", type: "Weapon", system: { quantity: 50 } } } },
+    getFlag(m, k) { return this.flags[m]?.[k]; },
+    async delete() { this.deleted = true; },
+  });
+  const { ItemDrops, scene } = await itemDropHarness({ actors: { pc1: recipient, old1: pile } });
+  scene.flags["pile-old1"] = { item: { name: "Dagger", type: "Weapon", system: { quantity: 2 } } };
+  // The request also names the player's own token, which is not the old pile's.
+  const own = sceneToken({ id: "pcToken", actorId: "pc1" });
+  scene.tokens = { get: (id) => (id === "pcToken" ? own : null) };
+  const made = [];
+  recipient.items.filter = () => [];
+  pickupStubs(made);
+
+  const reply = await ItemDrops._handlePickup({ tokenId: "pcToken", actorId: "old1", recipientId: "pc1", sceneId: "scene1" }, PLAYER);
+  assert.equal(reply.ok, true);
+  assert.deepEqual(made.map((d) => [d.name, d.system.quantity]), [["Dagger", 1], ["Dagger", 1]], "the recorded two daggers, one per slot");
+  assert.equal(own.deleted, false, "a token that is not the old pile's is never deleted");
+  assert.equal(pile.deleted, true);
+  assert.equal(scene.getFlag("shadowdark-enhancer", "pile-old1"), undefined, "the record goes with the pile");
 });
 
 test("a pile from before the scene record is the GM's to pick up, not a player's", async () => {
@@ -289,12 +327,12 @@ test("two quick drops from one stack never make more than the stack held", async
   dagger.update = async (c) => { await new Promise((r) => setTimeout(r, 5)); dagger.system.quantity = c["system.quantity"]; };
   dagger.delete = async () => { await new Promise((r) => setTimeout(r, 5)); dagger.deleted = true; };
   const mine = makeActor({ id: "pc1", name: "Vella's PC", ownerId: PLAYER.id, items: [dagger] });
-  const { ItemDrops, created } = await itemDropHarness({ actors: { pc1: mine } });
+  const { ItemDrops, scene } = await itemDropHarness({ actors: { pc1: mine } });
   globalThis.game.i18n = { localize: (k) => k, format: (k) => k };
   const drop = () => ItemDrops._createDroppedItemToken({ sourceActorId: "pc1", sourceItemId: "item1", dropQty: 5, x: 0, y: 0, sceneId: "scene1" }, PLAYER);
 
   await Promise.all([drop(), drop()]);
-  const piled = created.actors.reduce((n, a) => n + a.flags["shadowdark-enhancer"].droppedItemData.system.quantity, 0);
+  const piled = scene.piles().reduce((n, p) => n + p.item.system.quantity, 0);
   const left = dagger.deleted ? 0 : dagger.system.quantity;
   assert.equal(piled + left, 10, `piles ${piled} + left ${left}: nothing made from nothing`);
 });
@@ -302,21 +340,15 @@ test("two quick drops from one stack never make more than the stack held", async
 test("a drop whose pile cannot be placed leaves the item on the character", async () => {
   const dagger = makeItem({ id: "item1", name: "Dagger", quantity: 2 });
   const mine = makeActor({ id: "pc1", name: "Vella's PC", ownerId: PLAYER.id, items: [dagger] });
-  const { ItemDrops, created, scene } = await itemDropHarness({ actors: { pc1: mine } });
+  const { ItemDrops, scene } = await itemDropHarness({ actors: { pc1: mine } });
   scene.createEmbeddedDocuments = async () => { throw new Error("token refused"); };
-  const realCreate = globalThis.Actor.create;
-  globalThis.Actor.create = async (data) => {
-    const actor = await realCreate(data);
-    actor.delete = async () => { actor.deleted = true; };
-    return actor;
-  };
   globalThis.game.i18n = { localize: (k) => k, format: (k) => k };
 
   const reply = await ItemDrops._createDroppedItemToken({ sourceActorId: "pc1", sourceItemId: "item1", dropQty: 2, x: 0, y: 0, sceneId: "scene1" }, PLAYER);
   assert.equal(reply.ok, false);
   assert.equal(dagger.deleted, false, "the dagger never left the sheet");
   assert.equal(dagger.updates.length, 0);
-  assert.equal(created.actors[0].deleted, true, "and the half-made pile is cleaned up");
+  assert.equal(scene.piles().length, 0, "and the half-made pile's record is taken back out");
 });
 
 test("a GM may still drop item data with no source actor (the Loot Generator path)", async () => {
@@ -330,8 +362,9 @@ test("a GM may still drop item data with no source actor (the Loot Generator pat
   }, GM);
 
   assert.equal(reply.ok, true);
-  assert.equal(created.actors[0].name, "Ruby");
+  assert.equal(created.tokens[0].name, "Ruby");
   assert.equal(created.tokens.length, 1);
+  assert.equal(created.actors.length, 0);
 });
 
 test("EXPLOIT: a player cannot route a dropped pile onto an actor they do not own", async () => {
@@ -690,4 +723,34 @@ test("a refusal from the transfer reaches the player, not just the GM", async ()
   } finally {
     restore();
   }
+});
+
+test("EXPLOIT: a pickup naming a record whose pile token does not stand pays nothing", async () => {
+  // An old pile's record is keyed by its actor id; a forged request passed that id off as a pile token's.
+  const recipient = makeActor({ id: "pc1", name: "Vella's PC", ownerId: PLAYER.id });
+  const { ItemDrops, scene } = await itemDropHarness({ actors: { pc1: recipient } });
+  scene.flags["pile-old1"] = { coins: { gp: 5, sp: 0, cp: 0 } };
+  const made = [];
+  pickupStubs(made);
+  let paid = 0;
+  recipient.system = { coins: { gp: 0, sp: 0, cp: 0 } };
+  recipient.update = async () => { paid += 1; };
+
+  const reply = await ItemDrops._handlePickup({ tokenId: "old1", actorId: null, recipientId: "pc1", sceneId: "scene1" }, PLAYER);
+  assert.equal(reply.ok, false);
+  assert.equal(paid, 0, "nothing paid from a record with no pile token");
+  assert.deepEqual(scene.flags["pile-old1"], { coins: { gp: 5, sp: 0, cp: 0 } }, "and the old pile's record is untouched");
+});
+
+test("a pile whose token creation is vetoed leaves no record behind", async () => {
+  const dagger = makeItem({ id: "item1", name: "Dagger", quantity: 2 });
+  const mine = makeActor({ id: "pc1", name: "Vella's PC", ownerId: PLAYER.id, items: [dagger] });
+  const { ItemDrops, scene } = await itemDropHarness({ actors: { pc1: mine } });
+  scene.createEmbeddedDocuments = async () => [];   // a preCreateToken veto resolves empty, it does not throw
+  globalThis.game.i18n = { localize: (k) => k, format: (k) => k };
+
+  const reply = await ItemDrops._createDroppedItemToken({ sourceActorId: "pc1", sourceItemId: "item1", dropQty: 2, x: 0, y: 0, sceneId: "scene1" }, PLAYER);
+  assert.equal(reply.ok, false);
+  assert.equal(dagger.deleted, false, "the dagger stays on the sheet");
+  assert.equal(scene.piles().length, 0, "and no record is left to cash");
 });
