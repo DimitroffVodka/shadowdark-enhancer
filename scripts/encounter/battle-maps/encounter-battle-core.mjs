@@ -331,7 +331,7 @@ export function foePlan({ map, partyZone, distanceRoll, grid = GRID_PX, size = 1
 
 /**
  * Where an enemy ship lies: alongside the party's, the distance roll's gap between the hulls, on the side with the
- * most room; nearer than asked when the map is too narrow for the gap.
+ * most room; nearer than asked when the map is too narrow for the gap, and against the party's when it is too narrow for both.
  * @param {{map:{width:number, height:number}, box:number[], ship:{width:number, height:number}, distanceRoll:number, grid?:number}} p  box: the party's ship
  * @returns {{x:number, y:number, side:"top"|"bottom"}}
  */
@@ -341,7 +341,7 @@ export function alongside({ map, box, ship, distanceRoll, grid = GRID_PX }) {
   return {
     side,
     x: clamp(Math.round(((box[0] + box[2]) / 2 - w / 2) / grid) * grid, 0, Math.max(0, map.width - w)),
-    y: side === "bottom" ? Math.max(box[3], Math.min(box[3] + gap, map.height - h)) : Math.min(box[1] - h, Math.max(box[1] - h - gap, 0)),
+    y: clamp(side === "bottom" ? box[3] + gap : box[1] - h - gap, 0, Math.max(0, map.height - h)),
   };
 }
 

@@ -114,6 +114,11 @@ function sea(crew, { boatType = "Galleon" } = {}) {
   const ship = token("ship", { ...SHIP, texture: { src: ART } }, boat);
   for (const f of hooks.deleteToken) f(ship);   // another scene's ship had this id before
   for (const [id, source] of Object.entries(crew)) token(id, source, { type: "Player" });
+  scene.updateEmbeddedDocuments = async (_type, updates, options) => {
+    assert.equal(options.isUndo, true, "Ctrl+Z is for the ship's move");
+    for (const u of updates) merge(scene.tokens.find((t) => t.id === u._id).flags[MOD].turnStart, u[`flags.${MOD}.turnStart`]);
+  };
+  scene.tokens.get = (id) => scene.tokens.find((t) => t.id === id);
   scene.moveTokens = async (moves, options) => {
     scene.carries.push({ moves, options });
     await scene.hold;
@@ -202,6 +207,70 @@ test("in a fight: the captain's turn, 30 ft a round, the weapons locked; undo gi
   await settle();
   assert.equal(boat.flags.shipMoved.feet, 20, "undoing the GM's placing leaves the ship's own move spent");
   game.combat = null;
+});
+
+test("in a fight the shortest drag is a move, and undoing the GM's placing never gives the ship its own move back", async () => {
+  const { scene, boat } = sea({});
+  game.combat = { id: "c", started: true, round: 1, scene, combatant: { actor: { uuid: "Actor.cap" }, actorId: "cap" } };
+  scene.move({ x: 1020 });
+  await settle();
+  assert.equal(boat.flags.shipMoved.feet, 5);
+  scene.move({ x: 1300 });   // 15 ft: 20 in all
+  await settle();
+  assert.equal(boat.flags.shipMoved.feet, 20);
+  scene.move({ x: 1700 });   // 20 more is too far: the GM places it
+  scene.move({ x: 1300 }, { undo: true });
+  await settle();
+  assert.equal(boat.flags.shipMoved.feet, 20, "the placing is undone, not the move");
+  scene.move({ x: 1020 }, { undo: true });
+  await settle();
+  assert.equal(boat.flags.shipMoved.feet, 5, "and now the move is");
+  game.combat = null;
+});
+
+test("where a passenger's turn started goes along when it was on this ship, move after move; a start in the water stays", async () => {
+  const { scene } = sea({ ann: man(10, 3), bob: man(6, 2) });
+  const [, ann, bob] = scene.tokens;
+  ann.flags = { [MOD]: { turnStart: { x: 1900, y: 1300, elevation: 0, level: "l" } } };
+  bob.flags = { [MOD]: { turnStart: { x: 3000, y: 1000, elevation: 0 } } };
+  scene.move({ x: 1500 });
+  scene.move({ x: 1500, y: 1600 });
+  await settle();
+  assert.deepEqual(ann.flags[MOD].turnStart, { x: 2400, y: 1900, elevation: 0, level: "l" });
+  assert.deepEqual(bob.flags[MOD].turnStart, { x: 3000, y: 1000, elevation: 0 });
+});
+
+test("a ship whose rotation is locked is drawn unturned: those on the hull you see are aboard", async () => {
+  const { scene, at } = sea({ ann: man(17, 3), swimmer: man(10, 11) });
+  Object.assign(scene.tokens[0]._source, { rotation: 90, lockRotation: true });
+  scene.move({ x: 1500 });
+  await settle();
+  assert.deepEqual([at("ann"), at("swimmer")], [[3200, 1300], [2000, 2100]]);
+  scene.move({ rotation: 0 });
+  await settle();
+  assert.deepEqual(at("ann"), [3200, 1300], "the picture didn't turn");
+});
+
+test("a big ship is boarded from beside its hull, turned or not; on a hex map from the next hex", () => {
+  const grid = { size: G, getOffset: ({ x, y, elevation }) => ({ i: Math.floor(y / G), j: Math.floor(x / G), k: elevation / 5 }) };
+  const doc = { ...SHIP, getCenterPoint: () => ({ x: 2100, y: 1350, elevation: 0 }) };
+  const has = (cells, i, j) => cells.some((c) => c.i === i && c.j === j);
+  const flat = core.shipCells(doc, grid);
+  assert.equal(flat.length, 154);
+  assert.ok(flat.every((c) => c.k === 0), "on the level the party is compared at");
+  assert.ok(has(flat, 14, 10) && has(flat, 10, 31) && !has(flat, 17, 20));
+  const turned = core.shipCells({ ...doc, rotation: 90 }, grid);
+  assert.ok(turned.some((c) => c.i >= 23) && !turned.some((c) => c.j < 16));
+  assert.equal(core.shipCells({ ...doc, rotation: 90, lockRotation: true }, grid).some((c) => c.i > 16), false);
+  assert.deepEqual(core.shipCells(doc, { ...grid, isHexagonal: true }), [{ i: 13, j: 21, k: 0 }]);
+});
+
+test("Place Tokens sets the crew down on the deck, turned or not, for every type", () => {
+  for (const type of ["Canoe", "Raft", "Sloop", "Longboat", "Galleon"]) for (const rotation of [0, 90, 45]) {
+    const { width, height, src } = core.shipLook(type), doc = { ...SHIP, width, height, rotation };
+    for (let n = 0; n < 12; n++) assert.ok(core.isAboard(doc, src, { ...core.deckSpot(doc, type, n, G), width: 1, height: 1 }, G), `${type} ${rotation} ${n}`);
+  }
+  assert.equal(core.deckSpot({ ...SHIP, width: 1, height: 1 }, "Galleon", 0, G), null);
 });
 
 test("a ship keeps its heading as it sails: core's turn-to-face is off for it, on any map, and left on for creatures and a GM's own picture on a hex map", () => {

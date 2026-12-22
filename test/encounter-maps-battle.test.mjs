@@ -25,6 +25,7 @@ import {
 } from "../scripts/encounter/battle-maps/encounter-scene.mjs";
 import { Party } from "../scripts/party/party.mjs";
 import { shipLook } from "../scripts/actors/ship-tokens-core.mjs";
+import { alongside } from "../scripts/encounter/battle-maps/encounter-battle-core.mjs";
 import { ENCOUNTER_MAPS, getEncounterMap } from "../scripts/encounter/battle-maps/encounter-maps.mjs";
 import { FLAGS, FOLDERS, NIGHT_DARKNESS, SETTINGS } from "../scripts/encounter/battle-maps/constants.mjs";
 
@@ -102,7 +103,7 @@ const SEA = {
   image: `modules/${MOD}/assets/scenes/encounter/fake-sea.webp`, width: 6000, height: 4500, grid: 100, feetPerSquare: 5,
   party: [2700, 2000, 3300, 2500],
 };
-const MAPS = [GROVE, GROVE_CAMP, LAKE, ISLES, SEA];
+const MAPS = [GROVE, GROVE_CAMP, LAKE, ISLES, SEA, { ...SEA, id: "fake-sea-2", labelKey: `${SEA.labelKey}-2`, image: SEA.image.replace("fake-sea", "fake-sea-2") }];
 
 /** Just enough of A's library: the same answers, over four fake maps. */
 const FAKE_LIBRARY = {
@@ -839,6 +840,27 @@ test("enemyShip: it lies alongside, the foes stand on its deck and the first is 
   assert.deepEqual(theirs.actor.wrote["system.roles"], [{ uuid: "Actor.wolf", role: "captain" }]);
   await BattleMaps.returnToTravel(battle.id);
   assert.equal(scene.tokens.contents.length, 0);
+});
+
+test("enemyShip: crewed again by the foes' new tokens when the battle changes map", async () => {
+  const { battle, scene } = await atSea();
+  await BattleMaps.enemyShip(battle.id, { boatType: "Galleon" });
+  const enemy = boats(scene).find((t) => t.flags[MOD].enemyShip);
+  assert.equal(enemy.actor.wrote["system.occupants"].length, 4);
+  enemy.actor.wrote = null;
+  const other = await BattleMaps.changeMap(battle.id, { mapId: "fake-sea-2" });
+  assert.notEqual(other.scene, scene);
+  const there = boats(other.scene).find((t) => t.flags[MOD].enemyShip);
+  assert.equal(there.actor.wrote["system.occupants"].length, 4);
+  assert.equal(there.actor.wrote["system.roles"][0].role, "captain");
+});
+
+test("alongside: both hulls stay on the map, touching when it is too narrow for them", () => {
+  const galleon = shipLook("Galleon");
+  for (const [y0, y1] of [[600, 1000], [500, 1100]]) for (const distanceRoll of [1, 3, 6]) {
+    const at = alongside({ map: { width: 4400, height: 1600 }, box: [1700, y0, 2700, y1], ship: galleon, distanceRoll });
+    assert.ok(at.y >= 0 && at.y + 700 <= 1600, `${y0} ${distanceRoll}: ${at.y}`);
+  }
 });
 
 test("enemyShip: only while staged, and only on open water", async () => {

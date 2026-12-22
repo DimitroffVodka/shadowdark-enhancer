@@ -339,6 +339,9 @@ export class VehicleSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     if (id) await this.document.deleteEmbeddedDocuments("Item", [id]);
   }
 
+  /** Where the nth occupant stands on the vehicle's token, or null for beside it. */
+  _deckSpot() { return null; }
+
   /** Place tokens for every occupant that isn't already on the canvas. */
   async _onPlaceTokens() {
     const scene = canvas?.scene;
@@ -361,14 +364,12 @@ export class VehicleSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       ox = c.x; oy = c.y;
     }
 
+    const spotOf = (n) => (base && this._deckSpot(base.document, n, gs)) ?? { x: Math.round(ox + (n % 4) * gs), y: Math.round(oy + Math.floor(n / 4) * gs) };
     const toCreate = [];
     let col = 0;
     for (const actor of actors) {
       if (actor.getActiveTokens?.().length) continue; // already on canvas
-      const td = await actor.getTokenDocument({
-        x: Math.round(ox + (col % 4) * gs),
-        y: Math.round(oy + Math.floor(col / 4) * gs),
-      });
+      const td = await actor.getTokenDocument(spotOf(col));
       toCreate.push(td.toObject());
       col++;
     }

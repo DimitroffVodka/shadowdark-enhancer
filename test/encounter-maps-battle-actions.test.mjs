@@ -89,9 +89,9 @@ test("setUp's arguments: the trimmed encounter, the terrain and the table's look
 });
 
 test("Change map opens the picker on the battle's terrain and the look it has", () => {
-  assert.deepEqual(pickerArgs({ terrain: "swamp", variant: "camp" }, { night: false, camping: false }), { terrain: "swamp", night: false, camping: true });
-  assert.deepEqual(pickerArgs({ terrain: "swamp", variant: "day" }, { night: true, camping: true }), { terrain: "swamp", night: false, camping: false });
-  assert.deepEqual(pickerArgs({ terrain: null }, { night: true }), { terrain: null, night: true, camping: false }, "no look on record: the table's");
+  assert.deepEqual(pickerArgs({ terrain: "swamp", mapId: "bog", variant: "camp" }, { night: false, camping: false }), { terrain: "swamp", mapId: "bog", night: false, camping: true });
+  assert.deepEqual(pickerArgs({ terrain: "swamp", variant: "day" }, { night: true, camping: true }), { terrain: "swamp", mapId: null, night: false, camping: false });
+  assert.deepEqual(pickerArgs({ terrain: null }, { night: true }), { terrain: null, mapId: null, night: true, camping: false }, "no look on record: the table's");
 });
 
 test("a card keeps only what its button needs, and an older or creature-less card yields nothing", () => {
@@ -431,10 +431,10 @@ test("a part that is missing or throws is told to the GM once and the click ends
 });
 
 test("Change map: the picker opens on the battle's terrain and look, and the battle is moved to the answer", async () => {
-  const battle = { id: "b1", status: "staged", terrain: "swamp", variant: "night" };
+  const battle = { id: "b1", status: "staged", terrain: "swamp", mapId: "swamp-old", variant: "night" };
   const { calls, io } = fakes({ pick: { mapId: "swamp-bog", variant: "night", night: true } });
   await changeBattleMap({ battle }, io);
-  assert.deepEqual(calls[0], ["pick", { terrain: "swamp", night: true, camping: false }]);
+  assert.deepEqual(calls[0], ["pick", { terrain: "swamp", mapId: "swamp-old", night: true, camping: false }]);
   assert.deepEqual(calls[1], ["changeMap", "b1", { mapId: "swamp-bog", sceneId: null, variant: "night", night: true, camping: false }]);
   const closed = fakes({ pick: null });
   assert.equal(await changeBattleMap({ battle }, closed.io), null);

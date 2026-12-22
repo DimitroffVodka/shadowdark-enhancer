@@ -317,6 +317,14 @@ test("wiring: a rider carried by its mount is not locked out of turn, nor charge
   assert.strictEqual(preUpdateToken(rider, { x: 900, y: 400 }, own, "u1"), false, "moving on its own is an ordinary move");
 });
 
+test("wiring: on a battle map a ship has its own turn rule; on a hex map the lock holds for it as for any token (#603)", () => {
+  boot();
+  stubGame({ combatantTokenIds: ["tok-out", "tok-current"], currentTokenId: "tok-current" });
+  const ship = (grid) => { const doc = tokenDoc("tok-out"); return { ...doc, actor: { type: `${MODULE_ID}.boat` }, parent: { ...doc.parent, grid } }; };
+  assert.strictEqual(preUpdateToken(ship({ distance: 5, units: "ft" }), { x: 600, y: 901 }, {}, "u1"), undefined);
+  assert.strictEqual(preUpdateToken(ship({ distance: 6, units: "mi", isHexagonal: true }), { x: 600, y: 901 }, {}, "u1"), false);
+});
+
 test("wiring: growing a mount's token to 2x2 when it is mounted is not a move (#326)", () => {
   boot();
   stubGame({ combatantTokenIds: ["tok-out", "tok-current"], currentTokenId: "tok-current" });

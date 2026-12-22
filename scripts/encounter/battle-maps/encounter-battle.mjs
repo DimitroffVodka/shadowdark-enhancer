@@ -453,6 +453,22 @@ async function placeTokens(scene, datas, battleId) {
   return scene.tokens.contents.filter((t) => !before.has(t.id) && tokenFlag(t) === battleId).map((t) => t.id);
 }
 
+const isEnemyShip = (t) => isShip(t) && !!t.flags?.[MODULE_ID]?.[ENEMY_SHIP];
+const isFoe = (t) => !isShip(t) && t.actor?.type !== "Player" && t.disposition !== (CONST.TOKEN_DISPOSITIONS?.FRIENDLY ?? 1);
+
+/**
+ * The enemy ship's crew are the foes on this scene, the first its captain. They are named by their own tokens, so that
+ * one pirate of five is the captain; tokens copied to another scene are others, and the copy is crewed again.
+ */
+async function crewEnemyShip(tokens) {
+  const crew = tokens.filter(isFoe).map((t) => t.actor?.uuid).filter(Boolean);
+  try {
+    await tokens.find(isEnemyShip)?.actor?.update({ "system.occupants": crew, "system.roles": crew.slice(0, 1).map((uuid) => ({ uuid, role: "captain" })) });
+  } catch (err) {
+    console.warn(`${MODULE_ID} | the enemy ship could not be crewed`, err);
+  }
+}
+
 /** A LightData or a plain light as a plain object, or null. */
 const lightData = (light) => (typeof light?.toObject === "function" ? light.toObject() : light) ?? null;
 
@@ -660,7 +676,7 @@ async function changeBattleMap(battleId, { mapId = null, sceneId = null, variant
     // The ships go along to open water only: a map with a deck painted on it has its ship.
     const ship = map?.open ? await _deps.ship({ travelling: battle.travelling }) : null;
     const look = shipLook(ship?.system?.boatType);
-    const enemy = map?.open ? owned.find((t) => isShip(t) && t.flags?.[MODULE_ID]?.[ENEMY_SHIP]) ?? null : null;
+    const enemy = map?.open ? owned.find(isEnemyShip) ?? null : null;
     const pcs = [];
     const present = [];
     for (const t of [...owned, ...presentTokens(battle, from)].filter((t) => isPc(t) && !isShip(t))) {
@@ -702,6 +718,7 @@ async function changeBattleMap(battleId, { mapId = null, sceneId = null, variant
       await abandon(to, { ...next, at: (next.at ?? 0) - 1 });
       return null;
     }
+    if (enemy) await crewEnemyShip(battleTokens(next, to.tokens.contents));
 
     // The new scene holds the battle; now the old one lets go of it.
     await stopReadout(from.id);
@@ -739,8 +756,8 @@ async function bringEnemyShip(battleId, { boatType } = {}) {
     if (!actor) return null;
 
     const owned = battleTokens(battle, scene.tokens.contents);
-    const ours = owned.find((t) => isShip(t) && !t.flags?.[MODULE_ID]?.[ENEMY_SHIP]);
-    const foes = owned.filter((t) => !isShip(t) && t.actor?.type !== "Player" && t.disposition !== (CONST.TOKEN_DISPOSITIONS?.FRIENDLY ?? 1));
+    const ours = owned.find((t) => isShip(t) && !isEnemyShip(t));
+    const foes = owned.filter(isFoe);
     const { sceneX, sceneY, sceneWidth, sceneHeight } = scene.dimensions;
     const grid = scene.grid?.size ?? GRID_PX;
     const box = ours
@@ -762,8 +779,7 @@ async function bringEnemyShip(battleId, { boatType } = {}) {
     if (foes.length) {
       // isUndo: put there, not walked there, and out of the GM's Ctrl+Z.
       await scene.updateEmbeddedDocuments("Token", foes.map((t, i) => ({ _id: t.id, ...canvasSpot(scene, spots[i]) })), { isUndo: true, animate: false });
-      const crew = foes.map((t) => t.actor?.uuid).filter(Boolean);
-      await scene.tokens.get(ids[0])?.actor?.update({ "system.occupants": crew, "system.roles": crew.slice(0, 1).map((uuid) => ({ uuid, role: "captain" })) });
+      await crewEnemyShip([scene.tokens.get(ids[0]), ...foes]);
     }
     return { battle: copy(readBattle(scene)), scene };
   });
@@ -853,6 +869,7 @@ async function returnBattleToTravel(battleId, { keep = false, label } = {}) {
       });
       // Asked to keep it and could not: take nothing down. Pressing Return again, with or without Keep, is up to the GM.
       if (!saved) { notify("warn", "SDE.encounterMaps.notify.keepFailed"); return null; }
+      await crewEnemyShip(battleTokens(battle, saved.tokens?.contents ?? []));
     }
     return finishReturn({ battle, scene, saved, takeTokens: !(keep && !library) });
   });

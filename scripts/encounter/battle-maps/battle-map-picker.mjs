@@ -67,11 +67,11 @@ export class BattleMapPicker extends HandlebarsApplicationMixin(ApplicationV2) {
    * @param {boolean} [p.camping]   seeds the Camp toggle
    * @returns {Promise<{mapId: string, variant: "day"|"night"|"camp", night: boolean}|{sceneId: string}|null>}
    */
-  static async pick({ terrain = "", night = false, camping = false } = {}) {
+  static async pick({ terrain = "", mapId = null, night = false, camping = false } = {}) {
     // Only one picker at a time: the earlier caller hears "nothing chosen".
     await BattleMapPicker._current?.close();
     return new Promise((resolve) => {
-      const app = new BattleMapPicker({ terrain, night, camping, resolve });
+      const app = new BattleMapPicker({ terrain, mapId, night, camping, resolve });
       BattleMapPicker._current = app;
       app.render(true).catch((err) => {
         console.error(`${MODULE_ID} | battle map picker could not open`, err);
@@ -81,7 +81,7 @@ export class BattleMapPicker extends HandlebarsApplicationMixin(ApplicationV2) {
     });
   }
 
-  constructor({ terrain = "", night = false, camping = false, resolve = null } = {}, options = {}) {
+  constructor({ terrain = "", mapId = null, night = false, camping = false, resolve = null } = {}, options = {}) {
     super(options);
     this._terrain = terrainKeyOf(terrain);
     /** The toggles as the GM has them; Camp stays asked-for while the chosen map has none. */
@@ -91,8 +91,8 @@ export class BattleMapPicker extends HandlebarsApplicationMixin(ApplicationV2) {
     this._filter = "";
     /** The scene search text. */
     this._query = "";
-    /** What the GM clicked, or null for "the terrain's default". */
-    this._selected = null;
+    /** The map it is opened on or what the GM clicked, or null for "the terrain's default". */
+    this._selected = mapId ? { mapId } : null;
     this._resolve = resolve;
     /** The map library, once the window has drawn. */
     this._lib = null;

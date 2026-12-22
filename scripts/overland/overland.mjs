@@ -60,6 +60,7 @@ import { PARTY_FLAG, extrasParties, joinExtras, placePartyToken, wearPartyHex } 
 import { Party, isNativeParty, isLegacyParty } from "../party/party.mjs";
 import { ABOARD_FLAG, ABOARD_HIDDEN_FLAG, mayBoard } from "../party/party-core.mjs";
 import { sailRefusal, unseaworthyCheck } from "../actors/ship-rules.mjs";
+import { shipCells } from "../actors/ship-tokens-core.mjs";
 import { chooseParty } from "./party-choice.mjs";
 import { isPartyDeployed } from "../party/party-movement.mjs";
 import { prepareCampNight, autoCampNight, finishCampNight, campOf, requestCamp, closeWaitingCamp } from "../camping/camping.mjs";
@@ -335,11 +336,11 @@ export function disembarkShip(party, scene = globalThis.canvas?.scene) {
   return isActiveGM() ? applyAction(data, game.user) : queryActiveGM(OVERLAND_QUERY, data, { label: t("SDE.overland.relayLabel") });
 }
 
-/** A party's and a ship's tokens on a scene, as the grid offsets of their centres. */
+/** A party's and a ship's tokens on a scene, as grid offsets: the party's centre, and every space the ship lies on. */
 function cellsOn(scene, party, ship) {
-  const cells = (id) => (scene?.tokens?.contents ?? []).filter((tok) => tok.actorId === id).map((tok) => scene.grid.getOffset(tok.getCenterPoint()));
+  const tokens = (id) => (scene?.tokens?.contents ?? []).filter((tok) => tok.actorId === id);
   const near = (a, b) => (a.i === b.i && a.j === b.j) || scene.grid.testAdjacency(a, b);
-  return { party: cells(party.id), ship: cells(ship.id), near };
+  return { party: tokens(party.id).map((tok) => scene.grid.getOffset(tok.getCenterPoint())), ship: tokens(ship.id).flatMap((tok) => shipCells(tok, scene.grid)), near };
 }
 
 /** The travel token's scene when this party travels, else null. */

@@ -21,6 +21,7 @@ import { giveItem, registerPartyGive } from "./party-give.mjs";
 import { upkeepGp } from "../actors/warband-core.mjs";
 import { isMount } from "../actors/mount-scores.mjs";
 import { mountLoad } from "../actors/mount-load.mjs";
+import { shipCells } from "../actors/ship-tokens-core.mjs";
 import { partyStashContext, setDonation, PARTY_STASH_CHANGED } from "./party-stash.mjs";
 /** A module path as an absolute route: a CSS mask url() resolves against the stylesheet, so a relative path points inside styles/. */
 const routeOf = (path) => foundry.utils?.getRoute?.(path) ?? `/${path}`;
@@ -54,10 +55,10 @@ const partyBoat = (party) => {
 function shipsNear(party) {
   const scene = globalThis.canvas?.scene, grid = scene?.grid;
   if (!scene || !grid) return [];
-  const cells = (id) => scene.tokens.filter((tok) => tok.actorId === id && !tok.hidden).map((tok) => grid.getOffset(tok.getCenterPoint()));
-  const near = (a, b) => (a.i === b.i && a.j === b.j) || grid.testAdjacency(a, b), at = cells(party.id);
+  const tokens = (id) => scene.tokens.filter((tok) => tok.actorId === id && !tok.hidden);
+  const near = (a, b) => (a.i === b.i && a.j === b.j) || grid.testAdjacency(a, b), at = tokens(party.id).map((tok) => grid.getOffset(tok.getCenterPoint()));
   if (!at.length) return [];
-  return game.actors.filter((a) => a.type === BOAT_TYPE).map((b) => ({ uuid: b.uuid, name: b.name, ship: cells(b.id) }))
+  return game.actors.filter((a) => a.type === BOAT_TYPE).map((b) => ({ uuid: b.uuid, name: b.name, ship: tokens(b.id).flatMap((tok) => shipCells(tok, grid)) }))
     .filter((b) => b.ship.length && mayBoard({ party: at, ship: b.ship, near })).map(({ uuid, name }) => ({ uuid, name }));
 }
 /** Board or disembark through Overland's active GM (#602), who also moves the ship's token; a refusal is said. */

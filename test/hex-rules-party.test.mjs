@@ -74,4 +74,9 @@ test("the party token wears the standard at the party's size, and one dressed by
   await wearPartyHex(older);
   assert.equal(older.updates.length, 1, "the right picture at the old full-hex size is re-dressed");
   assert.equal(older.updates[0].texture.scaleX, PARTY_TOKEN_ART_SCALE);
+  assert.equal(older.updates[0].texture.fit, "fill");
+  globalThis.fromUuidSync = () => ({ img: "gull.webp" });
+  const aboard = { ...token({ src: PARTY_TOKEN_IMG }), actor: { getFlag: () => "Actor.gull" } };
+  await wearPartyHex(aboard);
+  assert.deepEqual([aboard.updates[0].texture.src, aboard.updates[0].texture.fit], ["gull.webp", "contain"], "a ship's long picture is not squashed");
 });

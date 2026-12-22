@@ -16,6 +16,7 @@ import {
   shipState, repairQuote, presetUpdate, siegeFlag, siegeState, fireRefusal, reloadRefusal, toggleAssembly,
   afterFire, afterReload, damageFormula, moveFeet, hitsTargets, isSiegeAmmo, holdSlots, MAX_SIEGE_WEAPONS, SIEGE_ASSEMBLY_ROUNDS, AMMO_SLOTS, SIEGE_SLOTS,
 } from "./ship-rules.mjs";
+import { deckSpot, isBattleScale } from "./ship-tokens-core.mjs";
 import { currentCombat, shipMoved, shipMoveRefusal, moveShip, beginSinking, advanceSinking, shipInFight } from "./ship-combat.mjs";
 
 const L = (key) => game.i18n.localize(key);
@@ -46,6 +47,9 @@ const PROP_LABEL = {
 };
 
 export class BoatSheet extends VehicleSheet {
+  /** @override On a battle map a ship has a deck to stand on. */
+  _deckSpot(doc, n, grid) { return isBattleScale(doc.parent?.grid) ? deckSpot(doc, this.document.system.boatType, n, grid) : null; }
+
   static DEFAULT_OPTIONS = {
     // `shadowdark` + `sheet` keep this AppV2 sheet in the system's family; the
     // shared kit (`sde-ui`) follows the client's light or dark theme.

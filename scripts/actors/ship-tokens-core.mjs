@@ -88,6 +88,30 @@ export function carried(from, to, token, grid) {
   return { ...at, x: Math.round(at.x), y: Math.round(at.y) };
 }
 
+/** The grid spaces a ship's token lies on, turned as it is drawn: many on a battle map, one on a hex map. */
+export function shipCells(doc, grid) {
+  const middle = doc.getCenterPoint();   // its elevation too: Foundry's neighbours are on one level
+  if (grid.isHexagonal || !(doc.width > 1 || doc.height > 1)) return [grid.getOffset(middle)];
+  const { x, y, width, height } = doc, cells = [];
+  const from = { x, y, width, height, rotation: 0 }, to = { ...from, rotation: doc.lockRotation ? 0 : doc.rotation };
+  for (let c = 0.5; c < width; c++) for (let r = 0.5; r < height; r++) {
+    const p = onDeck(from, to, { x: x + c * grid.size, y: y + r * grid.size, width: 0, height: 0 }, grid.size);
+    cells.push(grid.getOffset({ ...middle, x: p.x, y: p.y }));
+  }
+  return cells;
+}
+
+/** Where the nth person set down on a ship's token stands: along the deck, row by row. Null when the token hasn't its type's size. */
+export function deckSpot(doc, boatType, n, grid) {
+  const look = shipLook(boatType);
+  if (!look || doc.width !== look.width || doc.height !== look.height) return null;
+  const [c0, r0, c1, r1] = look.deck, cols = c1 - c0, { x, y, width, height, elevation } = doc;
+  const from = { x, y, width, height, elevation, rotation: 0 };
+  return carried(from, { ...from, rotation: doc.lockRotation ? 0 : doc.rotation }, {
+    x: x + (c0 + (n % cols)) * grid, y: y + (r0 + (Math.floor(n / cols) % (r1 - r0))) * grid, width: 1, height: 1, elevation,
+  }, grid);
+}
+
 /** Did the ship go anywhere, or turn, between two places? */
 export const shipMovedBetween = (a, b) => ["x", "y", "rotation", "elevation"].some((k) => (a[k] ?? 0) !== (b[k] ?? 0));
 

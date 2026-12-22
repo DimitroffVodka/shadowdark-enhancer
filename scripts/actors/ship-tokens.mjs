@@ -29,7 +29,9 @@ const DRESS = { isUndo: true, animate: false, [MODULE_ID]: { shipDress: true } }
 
 const isShip = (doc) => doc?.actor?.type === BOAT;
 const gridOf = (doc) => doc.parent?.grid?.size ?? 100;
-const poseOf = ({ _source: s }) => ({ x: s.x, y: s.y, width: s.width, height: s.height, rotation: s.rotation, elevation: s.elevation });
+/** Where a token is and lies, as drawn: Foundry doesn't turn the picture of one whose rotation is locked. */
+const asDrawn = (s) => ({ x: s.x, y: s.y, width: s.width, height: s.height, rotation: s.lockRotation ? 0 : s.rotation, elevation: s.elevation });
+const poseOf = (doc) => asDrawn(doc._source);
 const lookNow = (doc) => ({ ...poseOf(doc), src: doc._source.texture?.src });
 
 // ─── Picture and size ───────────────────────────────────────────────────────
@@ -73,23 +75,37 @@ const poses = new Map();
 const riding = new Map();
 /** Feet this client's ship moves count for in the fight, until they are saved. */
 const counting = new Map();
+/** Where this client's GM placed ships, [{from, to}] by uuid: undoing one of these gives the ship's own move nothing back. */
+const placings = new Map();
+
+/** Is this undo one of those? It is taken off the list. */
+function undoesPlacing(doc, from, to) {
+  const list = placings.get(doc.uuid) ?? [];
+  const i = list.findLastIndex((p) => p.from.x === to.x && p.from.y === to.y && p.to.x === from.x && p.to.y === from.y);
+  if (i >= 0) list.splice(i, 1);
+  return i >= 0;
+}
 
 function onPreUpdateToken(doc, changes, options) {
   if (!isShip(doc) || options[MODULE_ID]?.shipDress || !isBattleScale(doc.parent?.grid)) return;
   const moves = "x" in changes || "y" in changes;
   if (!moves && !("rotation" in changes)) return;
-  const from = poseOf(doc);
-  const feet = moves ? segmentFeet({
-    oldX: from.x, oldY: from.y, newX: changes.x ?? from.x, newY: changes.y ?? from.y,
+  const from = poseOf(doc), to = { x: changes.x ?? from.x, y: changes.y ?? from.y };
+  // However short, a move is a move: 5 ft at least.
+  const feet = to.x !== from.x || to.y !== from.y ? Math.max(5, segmentFeet({
+    oldX: from.x, oldY: from.y, newX: to.x, newY: to.y,
     gridSize: gridOf(doc), gridDistance: doc.parent.grid.distance, diagonals: doc.parent.grid.diagonals,
-  }) : 0;
-  const verdict = shipMapMove(doc, { feet, undo: !!options.isUndo });
+  })) : 0;
+  const verdict = options.isUndo && undoesPlacing(doc, from, to) ? { ok: true } : shipMapMove(doc, { feet, undo: !!options.isUndo });
   if (!verdict.ok) {
     ui.notifications?.warn(game.i18n.format(verdict.why, { name: doc.name, feet: verdict.left }));
     return false;
   }
   if (verdict.moved !== undefined) counting.set(doc.uuid, verdict.moved);
-  if (verdict.placed) ui.notifications?.info(game.i18n.format("SDE.ship.notify.placed", { name: doc.name }));
+  if (verdict.placed) {
+    ui.notifications?.info(game.i18n.format("SDE.ship.notify.placed", { name: doc.name }));
+    placings.set(doc.uuid, [...(placings.get(doc.uuid) ?? []), { from, to }]);
+  }
   // Every client is told where it was: the one that carries the crew may not have seen this ship move before.
   options[MODULE_ID] = { ...options[MODULE_ID], shipFrom: { ...options[MODULE_ID]?.shipFrom, [doc.id]: from } };
 }
@@ -126,7 +142,7 @@ function board(ship, from, to, { dragged, carrier }) {
     if (t === ship || dragged.has(t.id) || isShip(t) || (t._source.level ?? null) !== (ship._source.level ?? null) || !t.canUserModify(carrier, "update")) continue;
     const start = { ...poseOf(t), ...riding.get(t.uuid)?.goal };
     if (!isAboard(from, src, start, grid)) continue;
-    const ride = { ship, from, start, goal: carried(from, to, start, grid) };
+    const ride = { ship, from, to, start, goal: carried(from, to, start, grid) };
     riding.set(t.uuid, ride);
     rides.push([t, ride]);
   }
@@ -143,6 +159,22 @@ async function carry(ship, rides) {
   } finally {
     for (const [t, ride] of rides) giveUp(t, ride);
   }
+  // One after another: each reads what the last one saved.
+  anchoring = anchoring.then(() => carryAnchors(ship, rides)).catch((err) => console.error(`${MODULE_ID} | a crew's turn starts`, err));
+}
+
+let anchoring = Promise.resolve();
+
+/** Where their turn started (movement-tracker's Rollback) goes along too, if that was on this ship: back there is back on its deck. */
+async function carryAnchors(ship, rides) {
+  const grid = gridOf(ship), src = ship._source.texture?.src;
+  const updates = rides.flatMap(([t, { from, to, start }]) => {
+    const anchor = t.flags?.[MODULE_ID]?.turnStart, at = { ...start, ...anchor };
+    if (!anchor || !ship.parent.tokens.get(t.id) || !isAboard(from, src, at, grid)) return [];
+    return [{ _id: t.id, [`flags.${MODULE_ID}.turnStart`]: carried(from, to, at, grid) }];
+  });
+  // isUndo: out of the undo history, or Ctrl+Z would take this back and not the ship's move.
+  if (updates.length) await ship.parent.updateEmbeddedDocuments("Token", updates, { isUndo: true });
 }
 
 const isSaved = (doc, { goal }) => doc._source.x === goal.x && doc._source.y === goal.y;
@@ -173,7 +205,7 @@ function drawRide(doc, ride) {
     name: doc.object.movementAnimationName, duration: shipGlide(ship),
     // The ship's document holds its place in the glide; its animation began first, so it is this frame's.
     ontick: (_ms, _animation, drawn) => {
-      Object.assign(drawn, onDeck(from, ship, start, grid));
+      Object.assign(drawn, onDeck(from, asDrawn(ship), start, grid));
       // Each leg of its path is an animation of its own, begun after ours: get behind it again, or trail it by a frame.
       if (again || !leg() || leg() === first) return;
       again = true;
@@ -220,7 +252,7 @@ export function registerShipTokens() {
   Hooks.on("preMoveToken", onPreMoveToken);
   Hooks.on("preUpdateToken", onPreUpdateToken);
   Hooks.on("updateToken", onUpdateToken);
-  Hooks.on("deleteToken", (doc) => { poses.delete(doc.uuid); riding.delete(doc.uuid); });
+  Hooks.on("deleteToken", (doc) => { for (const map of [poses, riding, placings]) map.delete(doc.uuid); });
   Hooks.on("refreshToken", onRefreshToken);
   // Boats made before ships had pictures: once, by the active GM, and only where nobody chose a picture.
   Hooks.once("ready", () => {
@@ -229,8 +261,9 @@ export function registerShipTokens() {
       for (const a of game.actors.filter((x) => x.type === BOAT)) {
         const art = actorArt(a, a.system.boatType);
         if (!Object.keys(art).length) continue;
-        await a.update(art);
+        // The actor last: its picture is what says this is done, should it be cut short.
         await dressPlaced(a);
+        await a.update(art);
       }
     })().catch((err) => console.error(`${MODULE_ID} | ship pictures`, err));
   });
