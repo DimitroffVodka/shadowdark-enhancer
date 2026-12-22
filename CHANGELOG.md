@@ -18,7 +18,7 @@
 ### Fixed
 
 - **A bounce says why.** Moving onto ground that's closed in any weather no longer blames today's storm: water on foot says the party needs a ship, land under sail says to disembark, and lava says it's impassable. (#602)
-- **Taking Dying or Dead off a character works.** Removing either status from the token or the sheet left the Dying badge on the crawl strip and the defeated mark in the tracker, so the character's turns could still be skipped. Both now clear with the status.
+- **Taking Dying or Dead off a character works.** Removing either status on the token, or deleting it or switching it off on the sheet, left the Dying badge on the crawl strip and the defeated mark in the tracker, so the character's turns could still be skipped. Both now clear with the status.
 - **Dropping on a boat or mount sheet no longer counts twice.** Cargo dropped on the sheet was added twice, and a weapon could be mounted past the limit.
 
 ## [0.26.0] — 2026-11-28

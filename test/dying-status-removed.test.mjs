@@ -1,5 +1,6 @@
 /**
- * Taking Dying or Dead off a character by hand (a token HUD, the sheet) ends it.
+ * Taking Dying or Dead off a character by hand (a token HUD, the sheet) ends it,
+ * whether the effect is deleted or switched off with the sheet's Toggle Effect.
  * The badge reads the dying flag and Skip Defeated reads the combatant's mark,
  * so removing only the status used to leave a character that could not be
  * un-dyinged and whose turns were skipped.
@@ -23,17 +24,22 @@ claimGmTab(GM.id, "b1", { request: async (name, options, callback) => (callback 
 init();
 
 const flush = async () => { for (let i = 0; i < 20; i++) await new Promise(setImmediate); };
-const removed = (actor, id) => { for (const fn of hooks.deleteActiveEffect ?? []) fn({ parent: actor, statuses: new Set([id]) }); };
+const fire = (hook, actor, id, disabled, changes) => { for (const fn of hooks[hook] ?? []) fn({ parent: actor, statuses: new Set([id]), disabled }, changes); };
 
 function pc({ dying = null, statuses = [], type = "Player" } = {}) {
   const actor = {
     id: "aria", uuid: `Actor.${Math.random()}`, name: "Aria", type, statuses: new Set(statuses),
     flags: { [MODULE_ID]: dying ? { dying } : {} },
     async unsetFlag(scope, key) { delete this.flags[scope][key]; },
+    off: new Set(), // effects still on the actor but disabled
+    // As Foundry does: an effect already there, disabled or not, is never enabled, and our own removals fire the hook too.
     async toggleStatusEffect(id, { active }) {
-      if (active) this.statuses.add(id);
-      else if (this.statuses.delete(id)) removed(this, id); // as Foundry does, for our own removals too
+      const disabled = this.off.has(id);
+      if (active) return disabled || this.statuses.add(id);
+      if (this.statuses.delete(id) || this.off.delete(id)) fire("deleteActiveEffect", this, id, disabled);
     },
+    /** The sheet's Toggle Effect, switching off. */
+    disable(id) { this.statuses.delete(id); this.off.add(id); fire("updateActiveEffect", this, id, true, { disabled: true }); },
   };
   const combatant = { actorId: actor.id, defeated: true, async update(data) { Object.assign(this, data); } };
   globalThis.game.combats = [{ combatants: [combatant] }];
@@ -81,4 +87,39 @@ test("other statuses, and a monster's Dead, are not its business", async () => {
   await goblin.actor.toggleStatusEffect("dead", { active: false });
   await flush();
   assert.equal(goblin.combatant.defeated, true);
+});
+
+test("Dying switched off with the sheet's Toggle Effect clears it as well, and leaves no switched-off effect", async () => {
+  const { actor, combatant } = pc({ dying: DYING, statuses: ["sde-dying", "unconscious"] });
+  actor.disable("sde-dying");
+  await flush();
+  assert.equal(actor.flags[MODULE_ID].dying, undefined);
+  assert.deepEqual([...actor.statuses, ...actor.off], []);
+  assert.equal(combatant.defeated, false);
+});
+
+test("Dead switched off clears it, and the character can die again", async () => {
+  const { actor, combatant } = pc({ statuses: ["dead", "unconscious"] });
+  actor.disable("dead");
+  await flush();
+  assert.deepEqual([...actor.statuses, ...actor.off], []);
+  assert.equal(combatant.defeated, false);
+  await actor.toggleStatusEffect("dead", { active: true });
+  assert.equal(actor.statuses.has("dead"), true);
+});
+
+test("deleting a Dead that was already switched off does not end a later dying", async () => {
+  const { actor } = pc({ dying: DYING, statuses: ["sde-dying", "unconscious"] });
+  actor.off.add("dead");
+  await actor.toggleStatusEffect("dead", { active: false });
+  await flush();
+  assert.equal(actor.flags[MODULE_ID].dying, DYING);
+});
+
+test("switching an effect on, or editing it, clears nothing", async () => {
+  const { actor, combatant } = pc({ statuses: ["unconscious"] });
+  fire("updateActiveEffect", actor, "dead", false, { disabled: false });
+  fire("updateActiveEffect", actor, "dead", true, { name: "Slain" });
+  await flush();
+  assert.equal(combatant.defeated, true);
 });

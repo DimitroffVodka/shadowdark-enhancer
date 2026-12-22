@@ -33,7 +33,8 @@
  *   active GM reads every marked card as it lands, a Luck reroll's included,
  *   and decides on the dice against a DC it works out itself.
  * - HP above 0 clears it all, and so does taking the Dying or Dead status off
- *   by hand (a token HUD, the sheet): the `deleteActiveEffect` hook.
+ *   by hand (a token HUD, the sheet), deleted or disabled: the
+ *   `deleteActiveEffect` and `updateActiveEffect` hooks.
  *
  * The state is ONE actor flag, `dying`: `{ timer, stable, conscious, tick }`,
  * written through replaceModuleFlag. Dead is core's `dead` status plus
@@ -336,10 +337,12 @@ async function onHp(actor) {
 /**
  * Dying or Dead came off. Our own steps write the flag before they touch the
  * status, so a dying flag with no Dying status means it was taken off by hand;
- * nothing here ever takes Dead off.
+ * nothing else here ever takes Dead off.
  */
 async function onStatusRemoved(actor, id) {
   if (isDead(actor)) return;
+  // A disabled Dead left on the actor would keep core from ever applying it again.
+  if (id === DEAD_STATUS) await actor.toggleStatusEffect(DEAD_STATUS, { active: false });
   if (id === DEAD_STATUS || (isDying(actor) && !actor.statuses.has(DYING_STATUS))) await clear(actor, true);
 }
 
@@ -557,12 +560,18 @@ export function init() {
     void serial(actor, () => onHp(actor));
   });
 
-  Hooks.on("deleteActiveEffect", (effect) => {
+  const statusRemoved = (effect) => {
     const actor = effect.parent;
     if (actor?.type !== "Player" || !isActiveGM()) return;
     const id = [DEAD_STATUS, DYING_STATUS].find((status) => effect.statuses?.has(status));
     if (id) void serial(actor, () => onStatusRemoved(actor, id));
+  };
+  Hooks.on("deleteActiveEffect", (effect) => {
+    // Deleting a Dead that was already disabled takes nothing off.
+    if (!(effect.disabled && effect.statuses?.has(DEAD_STATUS))) statusRemoved(effect);
   });
+  // The sheet's Toggle Effect disables the effect instead of deleting it.
+  Hooks.on("updateActiveEffect", (effect, changes) => { if (changes?.disabled === true) statusRemoved(effect); });
 
   const proto = CONFIG.Combat.documentClass.prototype;
   const original = proto._onStartTurn;
