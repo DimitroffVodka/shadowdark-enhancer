@@ -54,7 +54,7 @@ import {
   makePreloadWatch, panelAfter, panelOnScene, readoutKey, readoutShown, touchesBattle,
 } from "../encounter/battle-maps/battle-actions-core.mjs";
 import {
-  bringTheTable, changeBattleMap, describeBattle, loadBattleParts, openBattleMap, partyContext, returnToTravel,
+  bringTheTable, changeBattleMap, describeBattle, enemyShip, loadBattleParts, openBattleMap, partyContext, returnToTravel,
 } from "../encounter/battle-maps/battle-actions.mjs";
 import { postEncounter } from "../encounter/encounter-draw.mjs";
 import { showNpcPreview, hideNpcPreview } from "../encounter/npc-preview.mjs";
@@ -434,7 +434,7 @@ export const TravelBar = {
 
   /**
    * One battle control, from the Encounter panel here or the Crawl Bar's item and panel.
-   * @param {"battle"|"battleMap"|"chooseBattleMap"|"bringTable"|"changeBattleMap"|"returnToTravel"|"keepBattle"} action
+   * @param {"battle"|"battleMap"|"chooseBattleMap"|"bringTable"|"changeBattleMap"|"enemyShip"|"returnToTravel"|"keepBattle"} action
    *   battle folds or opens the panel; keepBattle ticks Keep
    * @param {{keep?:boolean}} [opts]  keep: the Keep checkbox as the GM sees it (Return takes it; the tick sets it)
    */
@@ -450,6 +450,7 @@ export const TravelBar = {
       }
       case "bringTable": return this._act(() => bringTheTable({ battle, preload: battle && this._parts?.preloadSnapshot(battle.sceneId) }, this._io));
       case "changeBattleMap": return this._act(() => changeBattleMap({ battle }, this._io));
+      case "enemyShip": return this._act(() => enemyShip({ battle }, this._io));
       case "returnToTravel": return this._act(() => returnToTravel({ battle, keep }, this._io));
       default: return undefined;
     }
@@ -1056,6 +1057,7 @@ export const TravelBar = {
       case "chooseBattleMap":
       case "bringTable":
       case "changeBattleMap":
+      case "enemyShip":
         return this.battle(el.dataset.action);
       case "returnToTravel": {
         // The checkbox as it stands now: the DOM is what the GM is looking at. It stays ticked until the battle is

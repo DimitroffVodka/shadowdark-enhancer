@@ -127,6 +127,10 @@ const LABEL = {
   "lake-longship": "SDE.encounterMaps.map.lakeLongship",
   "lake-galleon": "SDE.encounterMaps.map.lakeGalleon",
   "river-longship": "SDE.encounterMaps.map.riverLongship",
+  "river-open-water": "SDE.encounterMaps.map.riverOpenWater",
+  "lake-open-water": "SDE.encounterMaps.map.lakeOpenWater",
+  "ocean-open-water": "SDE.encounterMaps.map.oceanOpenWater",
+  "arctic-sea-open-water": "SDE.encounterMaps.map.arcticSeaOpenWater",
   "desert-dunes": "SDE.encounterMaps.map.desertDunes",
   "salt-flat": "SDE.encounterMaps.map.saltFlat",
   "forest-woods-camp": "SDE.encounterMaps.map.forestWoodsCamp",
@@ -241,6 +245,16 @@ const BUILT = [
     { party: [1100, 1300, 2400, 1700], boat: true, deck: "galleon" }),
   built("river-longship", ["river"], [ENDLESS_RIVER, LONGSHIP],
     { width: 4400, height: 1600, party: [1500, 700, 2400, 900], boat: true, deck: "longship" }),
+  // Water with no boat painted on it (#603), for ships that are tokens: a party aboard a ship fights here, on its own
+  // ship, and the zone is only where the ship is centred. The seas are 60x45 squares, so two galleons can sail.
+  built("river-open-water", ["river"], [ENDLESS_RIVER],
+    { width: 4400, height: 1600, party: [1700, 700, 2300, 900], boat: true, open: true }),
+  built("lake-open-water", ["lake"], [RIVER_AND_WATER, OCEAN_SURFACE],
+    { width: 6000, height: 4500, party: [2700, 2000, 3300, 2500], boat: true, open: true }),
+  built("ocean-open-water", ["ocean"], [OCEAN_TEXTURES, OCEAN_SURFACE],
+    { width: 6000, height: 4500, party: [2700, 2000, 3300, 2500], boat: true, open: true }),
+  built("arctic-sea-open-water", ["arctic_sea"], [OCEAN_TEXTURES, SNOWY_WINTER],
+    { width: 6000, height: 4500, party: [2700, 2000, 3300, 2500], boat: true, open: true }),
   built("desert-dunes", ["desert"], [DESERT_ASSETS]),
   built("salt-flat", ["salt_flat"], [DESERT_ASSETS]),
 ];
@@ -350,21 +364,12 @@ const PACKS = [
 export const ENCOUNTER_MAPS = [...BUILT, ...CAMPS, ...PACKS];
 
 /**
- * The deck a boat type fights on (#602), by the boats of PGWR p.118: the small open boats on a rowboat, the
- * Longboat on a longship, the sailing ships on a galleon. Null for a type the book doesn't name.
+ * The water a party aboard a ship fights on (#602, #603): the hex's own, open, with the ship set down on it as a
+ * token. A galleon on a river would fill it from bank to bank, so it fights on the open sea. Null for no deck.
  */
-const DECKS = { raft: "rowboat", canoe: "rowboat", rowboat: "rowboat", longboat: "longship", sailboat: "galleon", sloop: "galleon", junk: "galleon", galleon: "galleon" };
-export const deckFor = (boatType) => DECKS[String(boatType ?? "").trim().toLowerCase()] ?? null;
-
-/**
- * The water map for a party aboard a ship (#602): the deck is the ship's, the water the hex's. A deck the
- * library has on that water is it; otherwise that deck on whatever water the library has it on, which is only a
- * galleon on a river (it would fill the river bank to bank): it fights on the open sea. Null for no deck.
- */
-export function deckMap(deck, terrain) {
-  const decks = ENCOUNTER_MAPS.filter((m) => m.variant === "day" && m.deck === deck);
-  // A river's banks would read wrong at sea: open water falls back to an open-water deck first.
-  return decks.find((m) => m.terrains.includes(terrain)) ?? decks.find((m) => !m.terrains.includes("river")) ?? decks[0] ?? null;
+export function shipWater(deck, terrain) {
+  const water = deck === "galleon" && terrain === "river" ? "ocean" : terrain;
+  return deck ? ENCOUNTER_MAPS.find((m) => m.open && m.terrains.includes(water)) ?? null : null;
 }
 
 /** Ids of the maps a GM can pin or disable: the day maps. */

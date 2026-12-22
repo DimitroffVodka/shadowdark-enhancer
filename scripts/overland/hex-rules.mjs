@@ -177,12 +177,14 @@ function shipArt(actor) {
 export async function wearPartyHex(token) {
   if (!game.user?.isGM || !token || !isHexRulesScene(token.parent)) return;
   // Aboard a ship (#602), the party token wears the ship's art; ashore, the party's standard.
-  const src = shipArt(token.actor) || (token.actor && await emblemStandardPath(token.actor)) || PARTY_TOKEN_IMG;
-  const style = { ...PARTY_TOKEN_STYLE, texture: { ...PARTY_TOKEN_STYLE.texture, src } };
+  const ship = shipArt(token.actor);
+  const src = ship || (token.actor && await emblemStandardPath(token.actor)) || PARTY_TOKEN_IMG;
+  // A ship's picture is long: shown whole, not pressed into the hex.
+  const style = { ...PARTY_TOKEN_STYLE, texture: { ...PARTY_TOKEN_STYLE.texture, src, ...(ship ? { fit: "contain" } : {}) } };
   // A token dressed by an older version wears another picture at another size: re-dress it.
   const { texture } = token;
   if (texture?.src === src && token.width === style.width && token.height === style.height
-    && texture.scaleX === style.texture.scaleX && texture.scaleY === style.texture.scaleY) return;
+    && texture.scaleX === style.texture.scaleX && texture.scaleY === style.texture.scaleY && texture.fit === style.texture.fit) return;
   const grid = token.parent.grid;
   const { x, y } = grid.getTopLeftPoint(grid.getOffset(token.getCenterPoint()));
   await token.update({ ...style, x, y });

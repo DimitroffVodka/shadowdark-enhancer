@@ -102,6 +102,7 @@ export function battleSection({ battle, preload = null, keep = false }) {
   return `<div class="sde-hud-battle" data-status="${esc(battle.status)}">${line}${staged ? readoutBlock(preload) : ""}<div class="sde-hud-brow">${
     controls.bring ? bringKey(preload) : ""}${
     controls.change ? key("changeBattleMap", t("SDE.encounterMaps.hud.changeMap"), { cls: "sde-hud-ghost", hint: t("SDE.encounterMaps.hud.changeMapHint") }) : ""}${
+    controls.ship ? key("enemyShip", t("SDE.encounterMaps.hud.enemyShip"), { cls: "sde-hud-ghost", hint: t("SDE.encounterMaps.hud.enemyShipHint") }) : ""}${
     controls.back ? `<span class="sde-hud-end"><label class="sde-hud-keep" data-tooltip="${esc(t("SDE.encounterMaps.hud.keepHint"))}"><input type="checkbox" data-action="keepBattle"${keep ? " checked" : ""}><span>${
       esc(t("SDE.encounterMaps.hud.keep"))}</span></label>${
       key("returnToTravel", t("SDE.encounterMaps.hud.return"), { cls: staged ? "sde-hud-ghost" : "", hint: t("SDE.encounterMaps.hud.returnHint") })}</span>` : ""}</div></div>`;

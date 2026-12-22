@@ -712,3 +712,29 @@ test("a location whose ground row is missing or names no terrain is priced as be
   assert.equal(enterStat(rulesFrom(WATER), { terrain: "keyed_location" }, undefined), null);
   assert.equal(enterStat(rulesFrom(WATER), { terrain: "keyed_location" }, { terrain: null, features: ["coast"] }), null);
 });
+
+test("under sail, a move is refused while the ship can't sail: short of its Crew, or sunk (#603)", async () => {
+  const scene = makeScene("s1");
+  travelling(scene, WATER, { state: { method: "sailing", boatUuid: "Actor.ship" } });
+  await warm(scene);
+  const ship = {
+    uuid: "Actor.ship", type: "shadowdark-enhancer.boat", name: "Gull",
+    system: { hp: { value: 10, max: 10 }, sinking: { active: false, roundsRemaining: 0 }, crew: { required: 4 },
+      properties: { crew: true }, derived: { crewAboard: 0 } },
+  };
+  const tokenOf = globalThis.fromUuidSync;
+  globalThis.fromUuidSync = (uuid) => (uuid === ship.uuid ? ship : tokenOf(uuid));
+  const said = [], warn = globalThis.ui.notifications.warn;
+  globalThis.ui.notifications.warn = (m) => said.push(m);
+  try {
+    const move = () => hooks.get("preMoveToken").at(-1)(doc, { origin: pointOf(114), passed: { waypoints: [] }, pending: { waypoints: [{ ...pointOf(115), action: "walk" }] } }, {});
+    assert.equal(move(), false, "boarded mid-day short of crew: no hex");
+    assert.deepEqual(said, ["SDE.ship.refuse.crewShort"]);
+    ship.system.derived.crewAboard = 4;
+    assert.notEqual(move(), false, "crewed, it sails");
+    Object.assign(ship.system, { hp: { value: 0, max: 10 }, sinking: { active: true, roundsRemaining: 0 } });
+    assert.equal(move(), false, "sunk mid-day: no hex");
+    assert.equal(said.at(-1), "SDE.ship.refuse.sunkSail");
+    assert.equal((await overland.applyAction({ action: "fastTravel", i: 3, j: 0 }, globalThis.game.user)).error, "SDE.ship.refuse.sunkSail", "nor by Fast travel");
+  } finally { globalThis.ui.notifications.warn = warn; globalThis.fromUuidSync = tokenOf; }
+});

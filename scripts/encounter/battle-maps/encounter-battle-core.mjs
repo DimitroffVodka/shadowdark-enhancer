@@ -282,11 +282,12 @@ export function centralZone(width, height, grid = GRID_PX, fraction = 0.3) {
  * @param {number} p.distanceRoll the distance d6
  * @param {number} [p.grid]
  * @param {number} [p.size=1]     the largest foe's footprint in squares (the strip is at least twice as deep)
+ * @param {boolean} [p.beam]      the party zone is a ship lying across the map: the foes come at its side, not its bow, where there is room
  * @returns {{zone:number[], from:"top"|"bottom"|"left"|"right"|null, side:"top"|"bottom"|"left"|"right"|null}}
  *   `side` is where the strip is, relative to the party zone; `from` is the strip's own edge facing the party. The
  *   party packs against the edge named `side`, so the gap is real: it is measured from where the party stands.
  */
-export function foePlan({ map, partyZone, distanceRoll, grid = GRID_PX, size = 1 }) {
+export function foePlan({ map, partyZone, distanceRoll, grid = GRID_PX, size = 1, beam = false }) {
   checkZone(partyZone, "foeZone");
   if (isZone(map.foes)) return { zone: [...map.foes], from: null, side: null };
   const mapW = map.width, mapH = map.height;
@@ -301,7 +302,9 @@ export function foePlan({ map, partyZone, distanceRoll, grid = GRID_PX, size = 1
   const gap = FOE_GAP_SQUARES[distanceBand(distanceRoll)] * grid;
   const depthPx = Math.max(FOE_DEPTH_SQUARES, 2 * cellsFor(size)) * grid;
   const room = { right: mapW - px1, left: px0, bottom: mapH - py1, top: py0 };
-  const side = ["left", "bottom", "top"].reduce((best, k) => (room[k] > room[best] ? k : best), "right");
+  const roomiest = (sides) => sides.reduce((best, k) => (room[k] > room[best] ? k : best));
+  const abeam = roomiest(["bottom", "top"]);
+  const side = beam && room[abeam] >= gap + depthPx ? abeam : roomiest(["right", "left", "bottom", "top"]);
   if (!(room[side] > 0)) return { zone: [0, 0, mapW, mapH], from: null, side: null };   // the party fills the map; `occupied` keeps the foes off it
 
   // Across the party's side: centred on it, at least as wide, shifted (not shrunk) to stay on the map.
@@ -324,6 +327,22 @@ export function foePlan({ map, partyZone, distanceRoll, grid = GRID_PX, size = 1
     b = Math.min(Math.max(py0 - gap, depthPx), py0); a = Math.max(b - depthPx, 0); from = "bottom";
   }
   return { zone: horizontal ? [a, lo, b, hi] : [lo, a, hi, b], from, side };
+}
+
+/**
+ * Where an enemy ship lies: alongside the party's, the distance roll's gap between the hulls, on the side with the
+ * most room; nearer than asked when the map is too narrow for the gap, and against the party's when it is too narrow for both.
+ * @param {{map:{width:number, height:number}, box:number[], ship:{width:number, height:number}, distanceRoll:number, grid?:number}} p  box: the party's ship
+ * @returns {{x:number, y:number, side:"top"|"bottom"}}
+ */
+export function alongside({ map, box, ship, distanceRoll, grid = GRID_PX }) {
+  const w = ship.width * grid, h = ship.height * grid, gap = FOE_GAP_SQUARES[distanceBand(distanceRoll)] * grid;
+  const side = map.height - box[3] >= box[1] ? "bottom" : "top";
+  return {
+    side,
+    x: clamp(Math.round(((box[0] + box[2]) / 2 - w / 2) / grid) * grid, 0, Math.max(0, map.width - w)),
+    y: clamp(side === "bottom" ? box[3] + gap : box[1] - h - gap, 0, Math.max(0, map.height - h)),
+  };
 }
 
 /** The strip foes arrive in: `foePlan`'s zone. */

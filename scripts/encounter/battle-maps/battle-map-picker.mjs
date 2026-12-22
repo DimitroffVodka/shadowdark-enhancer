@@ -63,15 +63,17 @@ export class BattleMapPicker extends HandlebarsApplicationMixin(ApplicationV2) {
    * Ask the GM for a battle map.
    * @param {object} [p]
    * @param {string}  [p.terrain]   hex terrain key of the party's hex; its maps are listed first
+   * @param {string}  [p.mapId]     the map it opens on, a camp map as its day map
+   * @param {string}  [p.sceneId]   or the world scene
    * @param {boolean} [p.night]     seeds the Night toggle
    * @param {boolean} [p.camping]   seeds the Camp toggle
    * @returns {Promise<{mapId: string, variant: "day"|"night"|"camp", night: boolean}|{sceneId: string}|null>}
    */
-  static async pick({ terrain = "", night = false, camping = false } = {}) {
+  static async pick({ terrain = "", mapId = null, sceneId = null, night = false, camping = false } = {}) {
     // Only one picker at a time: the earlier caller hears "nothing chosen".
     await BattleMapPicker._current?.close();
     return new Promise((resolve) => {
-      const app = new BattleMapPicker({ terrain, night, camping, resolve });
+      const app = new BattleMapPicker({ terrain, mapId, sceneId, night, camping, resolve });
       BattleMapPicker._current = app;
       app.render(true).catch((err) => {
         console.error(`${MODULE_ID} | battle map picker could not open`, err);
@@ -81,7 +83,7 @@ export class BattleMapPicker extends HandlebarsApplicationMixin(ApplicationV2) {
     });
   }
 
-  constructor({ terrain = "", night = false, camping = false, resolve = null } = {}, options = {}) {
+  constructor({ terrain = "", mapId = null, sceneId = null, night = false, camping = false, resolve = null } = {}, options = {}) {
     super(options);
     this._terrain = terrainKeyOf(terrain);
     /** The toggles as the GM has them; Camp stays asked-for while the chosen map has none. */
@@ -91,8 +93,8 @@ export class BattleMapPicker extends HandlebarsApplicationMixin(ApplicationV2) {
     this._filter = "";
     /** The scene search text. */
     this._query = "";
-    /** What the GM clicked, or null for "the terrain's default". */
-    this._selected = null;
+    /** The map it is opened on or what the GM clicked, or null for "the terrain's default". */
+    this._selected = mapId || sceneId ? { mapId, sceneId } : null;
     this._resolve = resolve;
     /** The map library, once the window has drawn. */
     this._lib = null;
@@ -174,7 +176,7 @@ export class BattleMapPicker extends HandlebarsApplicationMixin(ApplicationV2) {
    * click is.
    */
   _choose(selection) {
-    const now = this._selected ?? this._buildModel().selected;
+    const now = this._buildModel().selected;
     const same = selection.mapId ? now?.mapId === selection.mapId : now?.sceneId === selection.sceneId;
     if (same) return this._onConfirm();
     this._selected = selection;

@@ -122,6 +122,15 @@ test("Resume auto to ground that never opens is refused and drops the destinatio
   assert.deepEqual(log.setAutoGoal, [null]);
 });
 
+test("a ship that can't sail (short of crew, or sunk) stops the walk with its reason; nothing moves (#603)", async () => {
+  const w = world({ day: 1, budget: 4, hexesLeft: 4, autoGoal: { i: 3, j: 0 } });
+  cfg.shipUnfit = "SDE.ship.refuse.crewShort";
+  assert.deepEqual(await route.resumeAutoTravel(), { ok: true });
+  await wait(200);
+  assert.deepEqual(w.moves, [], "no hex tried, no reroute");
+  assert.equal(warned("SDE.ship.refuse.crewShort"), 1, "said once");
+});
+
 test("a walk refused at a destination that never opens says so, drops the destination and the tab's journey", async () => {
   world({ day: 1, budget: 4, hexesLeft: 4, autoGoal: { i: 3, j: 0 } }, { refuse: 3 });
   cfg.blocked = "terrain";

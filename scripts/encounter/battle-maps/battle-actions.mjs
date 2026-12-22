@@ -46,6 +46,19 @@ function confirmLate(names) {
   });
 }
 
+/** Which boat the foes come in: a type from the book, or null when the GM closes it. */
+async function pickEnemyShip() {
+  const { BOAT_MANIFEST } = await import("../../importer/boats/boat-parser.mjs");
+  const options = BOAT_MANIFEST.map(({ name }) => `<option value="${esc(name)}"${name === "Galleon" ? " selected" : ""}>${esc(name)}</option>`).join("");
+  return foundry.applications.api.DialogV2.prompt({
+    classes: ["sde-ui", "sde-dialog"],
+    window: { title: t("SDE.encounterMaps.enemyShip.title"), icon: "fa-solid fa-sailboat" },
+    content: `<p>${esc(t("SDE.encounterMaps.enemyShip.body"))}</p><div class="form-group"><label for="sde-enemy-ship">${esc(t("SDE.ship.type"))}</label><div class="form-fields"><select id="sde-enemy-ship" name="boatType">${options}</select></div></div>`,
+    ok: { label: t("SDE.encounterMaps.enemyShip.ok"), callback: (_event, button) => button.form.elements.boatType.value },
+    rejectClose: false,
+  });
+}
+
 /** What the flows reach into. Tests pass their own over these. */
 const live = {
   battle: async () => (await import("./encounter-battle.mjs")).BattleMaps,
@@ -55,6 +68,7 @@ const live = {
   conditions: liveConditions,
   prefs: () => { try { return game.settings.get(MODULE_ID, SETTINGS.prefs); } catch { return {}; } },
   confirm: confirmLate,
+  pickShip: pickEnemyShip,
   continueTravel,
 };
 
@@ -179,6 +193,16 @@ export async function changeBattleMap({ battle }, io = {}) {
   });
 }
 
+/** Enemy ship (while staged, on open water): the GM picks a boat, and the foes arrive on it alongside the party's. */
+export async function enemyShip({ battle }, io = {}) {
+  const x = { ...live, ...io };
+  if (!game.user?.isGM || !battle?.id) return null;
+  return guarded(async () => {
+    const boatType = await x.pickShip();
+    return boatType ? (await x.battle()).enemyShip(battle.id, { boatType }) : null;
+  });
+}
+
 /** Bring the table: everyone to the battle map, and the combat made. Early, it asks first, naming who is still loading. */
 export async function bringTheTable({ battle, preload = null }, io = {}) {
   const x = { ...live, ...io };
@@ -259,6 +283,7 @@ export function describeBattle(answer, { getEncounterMap, scenes = game.scenes, 
   const combat = known ? combats.get(record.combatId) : null;
   return {
     ...record,
+    openWater: !!map?.open,
     label: map ? t(map.labelKey) : (scenes?.get?.(record.sceneId)?.name ?? ""),
     combat: combat ? { started: !!combat.started, round: combat.round ?? 0 } : null,
     combatEnded: known && !combat,

@@ -16,7 +16,7 @@ import { MODULE_ID } from "../shared/module-id.mjs";
 import { CrawlState } from "../crawl-strip/crawl-state.mjs";
 import { isHexMapScene, hexReader } from "../encounter/encounter-terrain.mjs";
 import { cheapestRoute } from "./overland-state-core.mjs";
-import { overlandState, travelStepCost, travelSettled, fastTravel, chainLeadMs, makeCamp, autoStartDay, travelBlocked, AUTO_WAIT_DAYS, OVERLAND_CHANGED, setAutoGoal, travelParty } from "./overland.mjs";
+import { overlandState, travelStepCost, travelSettled, fastTravel, chainLeadMs, makeCamp, autoStartDay, travelBlocked, AUTO_WAIT_DAYS, OVERLAND_CHANGED, setAutoGoal, travelParty, shipUnfit } from "./overland.mjs";
 import { campOf } from "../camping/camping.mjs";
 import { AUTO_BLOCKED } from "../camping/camping-core.mjs";
 import { ownsHexFog, hexDisclosure } from "../hex-map/hex-fog.mjs";
@@ -373,6 +373,9 @@ function moveBlocked(token) {
     ui.notifications.warn(game.i18n.format("CONTROLS.ObjectIsLocked", { type: game.i18n.localize("DOCUMENT.Token") }));
     return true;
   }
+  // A ship that sank or lost its crew mid-day stops the walk with the reason, rather than rerouting hex by hex.
+  const ship = shipUnfit();
+  if (ship) { ui.notifications.warn(ship); return true; }
   return false;
 }
 

@@ -58,8 +58,8 @@ export function setUpArgs({ enc, terrain = null, hex = null, originSceneId = nul
   return args;
 }
 
-/** What Change map opens the picker with: the battle's terrain and its look as it stands. */
-export const pickerArgs = (battle, now) => ({ terrain: battle?.terrain ?? null, ...withVariant(battle?.variant, now) });
+/** What Change map opens the picker with: the battle's terrain, its map or the GM's own scene, and its look as they stand. */
+export const pickerArgs = (battle, now) => ({ terrain: battle?.terrain ?? null, mapId: battle?.mapId ?? null, sceneId: battle?.sceneId ?? null, ...withVariant(battle?.variant, now) });
 
 // ─── The posted card ────────────────────────────────────────────────────────
 
@@ -98,11 +98,11 @@ export function readStash(stash) {
 
 // ─── The panel ──────────────────────────────────────────────────────────────
 
-/** Which controls the panel offers for a battle (null: none yet). A battle can be taken down from either stage. */
+/** Which controls the panel offers for a battle (null: none yet). An enemy ship comes only onto open water (`openWater`, describeBattle's). A battle can be taken down from either stage. */
 export function battleControls(battle) {
-  if (!battle) return { start: true, bring: false, change: false, back: false };
+  if (!battle) return { start: true, bring: false, change: false, ship: false, back: false };
   const staged = battle.status === BATTLE_STATUS.staged;
-  return { start: false, bring: staged, change: staged, back: true };
+  return { start: false, bring: staged, change: staged, ship: staged && !!battle.openWater, back: true };
 }
 
 // The readout is worded by the preload part (encounter-preload-core.mjs describeSnapshot), so "ready" and

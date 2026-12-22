@@ -128,6 +128,20 @@ Built maps:
 | Calm lake (longship) | [River & Water Assets](https://2minutetabletop.com/product/river-and-water-assets/), [Ocean Surface Assets](https://2minutetabletop.com/product/ocean-surface-assets/), [Viking Longship](https://2minutetabletop.com/product/viking-longship/) | Ross McConnell |
 | Calm lake (galleon) | [River & Water Assets](https://2minutetabletop.com/product/river-and-water-assets/), [Ocean Surface Assets](https://2minutetabletop.com/product/ocean-surface-assets/), [The Galleon](https://2minutetabletop.com/product/galleon-ship/) | Ross McConnell |
 | River (longship) | [Endless River](https://2minutetabletop.com/product/endless-river/), [Viking Longship](https://2minutetabletop.com/product/viking-longship/) | Ross McConnell |
+| River (open water) | [Endless River](https://2minutetabletop.com/product/endless-river/) | Ross McConnell |
+| Calm lake (open water) | [River & Water Assets](https://2minutetabletop.com/product/river-and-water-assets/), [Ocean Surface Assets](https://2minutetabletop.com/product/ocean-surface-assets/) | Ross McConnell |
+| Wide open sea | [Ocean Water Textures](https://2minutetabletop.com/product/ocean-water-textures/), [Ocean Surface Assets](https://2minutetabletop.com/product/ocean-surface-assets/) | Ross McConnell |
+| Ice floes (open water) | [Ocean Water Textures](https://2minutetabletop.com/product/ocean-water-textures/), [Snowy Winter Assets](https://2minutetabletop.com/product/snowy-winter-assets/) | Ross McConnell |
+
+Ship tokens (`assets/ships/`), each the product's own ship cut out and rescaled:
+
+| Token | Product | Author |
+|---|---|---|
+| Rowboat | [Rowboat](https://2minutetabletop.com/product/rowboat/) | Ross McConnell |
+| Canoe | [Camp Tokens](https://2minutetabletop.com/product/camp-tokens/) | Ross McConnell |
+| Schooner (Sloop, Sailboat) | [The Schooner](https://2minutetabletop.com/product/schooner/), its two deck layers joined | Ross McConnell |
+| Longship | [Viking Longship](https://2minutetabletop.com/product/viking-longship/) | Ross McConnell |
+| Galleon | [The Galleon](https://2minutetabletop.com/product/galleon-ship/) | Ross McConnell |
 
 Pack maps:
 
