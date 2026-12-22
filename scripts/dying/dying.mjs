@@ -32,7 +32,8 @@
  * - Stabilize: the helper's own INT check, marked in its roll config. The
  *   active GM reads every marked card as it lands, a Luck reroll's included,
  *   and decides on the dice against a DC it works out itself.
- * - HP above 0 clears it all.
+ * - HP above 0 clears it all, and so does taking the Dying or Dead status off
+ *   by hand (a token HUD, the sheet): the `deleteActiveEffect` hook.
  *
  * The state is ONE actor flag, `dying`: `{ timer, stable, conscious, tick }`,
  * written through replaceModuleFlag. Dead is core's `dead` status plus
@@ -267,8 +268,7 @@ async function forgetCrawl(actor) {
   if (s?.tick?.scope === "crawl") await replaceModuleFlag(actor, FLAG, { ...s, tick: null });
 }
 
-async function clear(actor) {
-  const tracked = !!flagOf(actor) || actor.statuses.has(DYING_STATUS);
+async function clear(actor, tracked = !!flagOf(actor) || actor.statuses.has(DYING_STATUS)) {
   if (flagOf(actor)) await actor.unsetFlag(MODULE_ID, FLAG);
   await actor.toggleStatusEffect(DYING_STATUS, { active: false });
   if (tracked) await actor.toggleStatusEffect("unconscious", { active: false });
@@ -331,6 +331,16 @@ async function onHp(actor) {
   if (action === "dying") return startDying(actor);
   if (action === "die") return die(actor);
   if (action === "clear") return clear(actor);
+}
+
+/**
+ * Dying or Dead came off. Our own steps write the flag before they touch the
+ * status, so a dying flag with no Dying status means it was taken off by hand;
+ * nothing here ever takes Dead off.
+ */
+async function onStatusRemoved(actor, id) {
+  if (isDead(actor)) return;
+  if (id === DEAD_STATUS || (isDying(actor) && !actor.statuses.has(DYING_STATUS))) await clear(actor, true);
 }
 
 /** A marked stabilize check card, first roll or Luck reroll, read on the active GM. */
@@ -545,6 +555,13 @@ export function init() {
     if (changes?.system?.attributes?.hp?.value === undefined) return;
     if (actor.type !== "Player" || !isActiveGM()) return;
     void serial(actor, () => onHp(actor));
+  });
+
+  Hooks.on("deleteActiveEffect", (effect) => {
+    const actor = effect.parent;
+    if (actor?.type !== "Player" || !isActiveGM()) return;
+    const id = [DEAD_STATUS, DYING_STATUS].find((status) => effect.statuses?.has(status));
+    if (id) void serial(actor, () => onStatusRemoved(actor, id));
   });
 
   const proto = CONFIG.Combat.documentClass.prototype;

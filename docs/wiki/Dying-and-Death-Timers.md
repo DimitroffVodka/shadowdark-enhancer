@@ -84,7 +84,9 @@ check's card shows a total at least that high, from a GM or the helper's own
 player.
 
 **Healing above 0 HP** clears everything: dying, stable, unconscious and the
-defeated mark.
+defeated mark. So does taking the **Dying** status off the token or the sheet.
+A **dead** character stays dead when healed; take the **Dead** status off to
+bring it back, and the rest clears with it.
 
 ## The GM's buttons
 
