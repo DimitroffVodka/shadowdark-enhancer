@@ -82,5 +82,5 @@
   "socket": true,
   "url": "https://github.com/DimitroffVodka/shadowdark-enhancer",
   "download": "https://github.com/DimitroffVodka/shadowdark-enhancer/releases/latest/download/module.zip",
-  "flags": { "buildRev": "3af537e7f3e9" }
+  "flags": { "buildRev": "b5bf8af7b623" }
 }

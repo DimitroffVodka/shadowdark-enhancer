@@ -15,12 +15,15 @@
 
 ### Changed
 
+- **Dropped loot no longer makes an actor.** A pile dropped on the map, by a player from a sheet or by the GM from the Loot Generator, is now a token with nothing in the Actors sidebar behind it. Players pick one up by clicking it, the GM through the Token HUD as before; players can no longer move a pile. Piles dropped before this still pick up the old way.
+- **Item Drops steps aside for Item Piles.** With Item Piles active, dragging an item onto the map makes an Item Piles pile again, with coins and all, instead of the Enhancer's pickup token.
 - **Sailing comes from boarding, not from the boat's Passengers list.** Start day no longer reads sailing from every member being in one boat's Passengers, and its dialog no longer picks a boat; a party sails when it has boarded a ship. Start travel with only a ship's token selected is refused with a note to board it from the party sheet. Macros: `rules.terrainCost` gains `sailing`, `overland.startDay` ignores `boatUuid` (API 1.38.0). (#602)
 
 ### Fixed
 
 - **A bounce says why.** Moving onto ground that's closed in any weather no longer blames today's storm: water on foot says the party needs a ship, land under sail says to disembark, and lava says it's impassable. (#602)
 - **The ship sheet shows one tab at a time again.** Its stylesheet had dropped out of the module's list in a merge, so every tab showed at once, stacked.
+- **Taking Dying or Dead off a character works.** Removing either status on the token, or deleting it or switching it off on the sheet, left the Dying badge on the crawl strip and the defeated mark in the tracker, so the character's turns could still be skipped. Both now clear with the status.
 - **Dropping on a boat or mount sheet no longer counts twice.** Cargo dropped on the sheet was added twice, and a weapon could be mounted past the limit.
 
 ## [0.26.0] — 2026-11-28

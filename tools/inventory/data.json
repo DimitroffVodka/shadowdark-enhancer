@@ -675,7 +675,7 @@
     "scripts/loot/loot-pack.mjs": "Classify/fabricate treasure entries + world \"Loot\" pack ops.",
     "scripts/loot/subroll.mjs": "Resolve \"Meteorite 1d4: 1. lute…\" table rows to the object rolled.",
     "scripts/loot/treasure-data.mjs": "Level → tier band boundaries.",
-    "scripts/loot/item-drops.mjs": "Drag items to canvas as pickup tokens; TokenHUD pickup; light sources burn.",
+    "scripts/loot/item-drops.mjs": "Drag items to canvas as actorless pickup tokens; players click to pick up, GM via TokenHUD; defers to Item Piles.",
     "scripts/magic-forge/magic-forge-app.mjs": "Magic Item Forge window (weapons/armor with working +N, benefit/curse riders).",
     "scripts/magic-forge/magic-forge.mjs": "Core engine building items that actually function in the system.",
     "scripts/magic-forge/magic-table-runtime.mjs": "Drives forge recipes off the GM's own imported magic-item tables.",
