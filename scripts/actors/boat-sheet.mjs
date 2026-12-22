@@ -47,8 +47,11 @@ const PROP_LABEL = {
 };
 
 export class BoatSheet extends VehicleSheet {
-  /** @override On a battle map a ship has a deck to stand on. */
-  _deckSpot(doc, n, grid) { return isBattleScale(doc.parent?.grid) ? deckSpot(doc, this.document.system.boatType, n, grid) : null; }
+  /** @override On a battle map a ship has a deck to stand on, and they are this ship's though another lies over it. */
+  _deckSpot(doc, n, grid) {
+    const spot = isBattleScale(doc.parent?.grid) ? deckSpot(doc, this.document.system.boatType, n, grid) : null;
+    return spot && { ...spot, flags: { [MODULE_ID]: { onShip: doc.id } } };
+  }
 
   static DEFAULT_OPTIONS = {
     // `shadowdark` + `sheet` keep this AppV2 sheet in the system's family; the

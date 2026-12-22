@@ -11,6 +11,9 @@
  * them all, marked as a mount's carry is (mounted-core): it charges no movement, is locked by no turn, marches no
  * party, ends no riding pair and stays out of the undo history, so Ctrl+Z on the ship brings everyone back with it.
  *
+ * Where two ships lie over each other, everyone stays with the ship they were on until they step off it: who that is
+ * is worked out before each move, and saved on their token (`onShip`) for as long as their spot alone can't tell.
+ *
  * A ship keeps its heading as it sails; it is turned by hand. Every client draws those aboard in their place on the
  * deck at each frame of the ship's glide, from the ship's own update: the carry lands later and only saves it.
  */
@@ -73,6 +76,8 @@ function onPreCreateToken(doc) {
 const poses = new Map();
 /** Those a ship is taking along, by token uuid, until it has arrived and that is saved: {ship, from, start, goal}. The next move starts from the goal. */
 const riding = new Map();
+/** The ship each person belongs to where two overlap, its token id by theirs: ahead of the `onShip` flag, which is saved later. */
+const berths = new Map();
 /** Feet this client's ship moves count for in the fight, until they are saved. */
 const counting = new Map();
 /** Where this client's GM placed ships, [{from, to, round}] by uuid: undoing one of these that round gives the ship's own move nothing back. */
@@ -117,7 +122,10 @@ function onPreMoveToken(doc, movement) {
 }
 
 function onUpdateToken(doc, changes, options, userId) {
-  if (!isShip(doc)) return passengerUpdated(doc, changes, options);
+  if (!isShip(doc)) {
+    steppedAboard(doc, changes, options, userId);
+    return passengerUpdated(doc, changes, options);
+  }
   const from = poses.get(doc.uuid) ?? options[MODULE_ID]?.shipFrom?.[doc.id];
   const to = poseOf(doc);
   poses.set(doc.uuid, to);
@@ -128,26 +136,71 @@ function onUpdateToken(doc, changes, options, userId) {
   }
   if (!from || options[MODULE_ID]?.shipDress || !shipMovedBetween(from, to) || !isBattleScale(doc.parent?.grid)) return;
   // Those dragged together with the ship go where they were dragged.
-  const rides = board(doc, from, to, { dragged: new Set(Object.keys(options._movement ?? {})), carrier: game.users.activeGM ?? game.users.get(userId) });
+  const rides = board(doc, from, to, { dragged: new Set(Object.keys(options._movement ?? {})), carrier: game.users.activeGM ?? game.users.get(userId), options, userId });
   if (!rides.length) return;
   for (const [t, ride] of rides) if (t.object) drawRide(t, ride);
-  if (game.users.activeGM ? isActiveGM() : userId === game.user.id) {
+  if (isCarrier(userId)) {
     carry(doc, rides).catch((err) => console.error(`${MODULE_ID} | carrying a ship's crew`, err));
   } else setTimeout(() => { for (const [t, ride] of rides) giveUp(t, ride); }, 5000);
 }
 
+/** Is this the client that saves what a ship's move, made by that user, does to those aboard? */
+const isCarrier = (userId) => (game.users.activeGM ? isActiveGM() : userId === game.user.id);
+
+/** The ships whose hulls someone stands on at a place, with each ship where `poseOfShip` has it. */
+function shipsUnder(t, at, poseOfShip) {
+  return t.parent.tokens.filter((s) => isShip(s) && (s._source.level ?? null) === (t._source.level ?? null)
+    && isAboard(poseOfShip(s), s._source.texture?.src, at, gridOf(t)));
+}
+
+const berthOf = (t) => berths.get(t.uuid) ?? t.flags?.[MODULE_ID]?.onShip;
+
+/** Which of these they are on: the one they belong to, else the top one. */
+const shipOf = (t, ships) => ships.find((s) => s.id === berthOf(t)) ?? ships.reduce((a, b) => (a && (a._source.sort ?? 0) >= (b._source.sort ?? 0) ? a : b), undefined);
+
 /** Everyone standing on the ship whom the client that saves the carry may move: every client finds the same ones. */
-function board(ship, from, to, { dragged, carrier }) {
-  const grid = gridOf(ship), src = ship._source.texture?.src, rides = [];
+function board(ship, from, to, { dragged, carrier, options, userId }) {
+  const grid = gridOf(ship), rides = [], berthed = [];
+  // The others where they last were: in a drag of two ships the other's turn may be yet to come.
+  const others = (s) => poses.get(s.uuid) ?? options[MODULE_ID]?.shipFrom?.[s.id] ?? poseOf(s);
   for (const t of ship.parent.tokens) {
-    if (t === ship || dragged.has(t.id) || isShip(t) || (t._source.level ?? null) !== (ship._source.level ?? null) || !t.canUserModify(carrier, "update")) continue;
+    if (dragged.has(t.id) || isShip(t)) continue;
     const start = { ...poseOf(t), ...riding.get(t.uuid)?.goal };
-    if (!isAboard(from, src, start, grid)) continue;
-    const ride = { ship, from, to, start, goal: carried(from, to, start, grid) };
-    riding.set(t.uuid, ride);
-    rides.push([t, ride]);
+    const own = shipOf(t, shipsUnder(t, start, (s) => (s === ship ? from : others(s))));
+    if (!own) continue;
+    let at = start;
+    if (own === ship && t.canUserModify(carrier, "update")) {
+      const ride = { ship, from, to, start, goal: carried(from, to, start, grid) };
+      riding.set(t.uuid, ride);
+      rides.push([t, ride]);
+      at = { ...start, ...ride.goal };
+    }
+    if (shipsUnder(t, at, others).length > 1) berthed.push([t, own]);
   }
+  keepBerths(ship.parent, berthed, userId);
   return rides;
+}
+
+/** Someone moved by themself to where ships overlap: still on the ship they came from, if that is one of them. */
+function steppedAboard(doc, changes, options, userId) {
+  if (options[MODULE_ID]?.shipCarry || !["x", "y", "elevation"].some((k) => k in changes) || !isBattleScale(doc.parent?.grid)) return;
+  const at = poseOf(doc), ships = shipsUnder(doc, at, poseOf);
+  if (ships.length < 2) return;
+  const { x, y, elevation } = { ...at, ...doc.movement?.origin };
+  const from = shipOf(doc, shipsUnder(doc, { ...at, x, y, elevation }, (s) => options[MODULE_ID]?.shipFrom?.[s.id] ?? poseOf(s)));
+  keepBerths(doc.parent, [[doc, ships.includes(from) ? from : shipOf(doc, ships)]], userId);
+}
+
+/** Remember whose ship each is on, [[token, ship]], at once here and saved by the client that carries. */
+function keepBerths(scene, berthed, userId) {
+  const changed = berthed.filter(([t, ship]) => berthOf(t) !== ship.id);
+  for (const [t, ship] of changed) berths.set(t.uuid, ship.id);
+  if (!changed.length || !isCarrier(userId)) return;
+  saving = saving.then(async () => {
+    const updates = changed.filter(([t]) => scene.tokens.get(t.id) && t.canUserModify(game.user, "update"))
+      .map(([t, ship]) => ({ _id: t.id, [`flags.${MODULE_ID}.onShip`]: ship.id }));
+    if (updates.length) await scene.updateEmbeddedDocuments("Token", updates, { isUndo: true });
+  }).catch((err) => console.error(`${MODULE_ID} | whose ship they are on`, err));
 }
 
 /** Save where they all end up, in one update. */
@@ -161,10 +214,11 @@ async function carry(ship, rides) {
     for (const [t, ride] of rides) giveUp(t, ride);
   }
   // One after another: each reads what the last one saved.
-  anchoring = anchoring.then(() => carryAnchors(ship, rides)).catch((err) => console.error(`${MODULE_ID} | a crew's turn starts`, err));
+  saving = saving.then(() => carryAnchors(ship, rides)).catch((err) => console.error(`${MODULE_ID} | a crew's turn starts`, err));
 }
 
-let anchoring = Promise.resolve();
+/** The writes that follow a move, in turn. */
+let saving = Promise.resolve();
 
 /** Where their turn started (movement-tracker's Rollback) goes along too, if that was on this ship: back there is back on its deck. */
 async function carryAnchors(ship, rides) {
@@ -253,7 +307,7 @@ export function registerShipTokens() {
   Hooks.on("preMoveToken", onPreMoveToken);
   Hooks.on("preUpdateToken", onPreUpdateToken);
   Hooks.on("updateToken", onUpdateToken);
-  Hooks.on("deleteToken", (doc) => { for (const map of [poses, riding, placings]) map.delete(doc.uuid); });
+  Hooks.on("deleteToken", (doc) => { for (const map of [poses, riding, placings, berths]) map.delete(doc.uuid); });
   Hooks.on("refreshToken", onRefreshToken);
   // Boats made before ships had pictures: once, by the active GM, and only where nobody chose a picture.
   Hooks.once("ready", () => {

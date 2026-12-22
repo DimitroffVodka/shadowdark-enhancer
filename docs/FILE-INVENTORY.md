@@ -1,7 +1,7 @@
 # Shadowdark Enhancer — File Inventory
 
 <!-- inventory:stats:start -->
-2305 tracked files · ~288,400 lines of code/markup across scripts+templates+styles+test.
+2305 tracked files · ~288,500 lines of code/markup across scripts+templates+styles+test.
 `v0.26.0` in both `module.json` and `package.json`.
 <!-- inventory:stats:end -->
 **Layout reflects the 2026-07-21 feature-folder reorganization (v0.11.0 cycle).**
@@ -494,7 +494,7 @@
 |---|---:|---|
 | `register-actors.mjs` | 138 | Registers `shadowdark-enhancer.mount` / `.warband` / `.boat` (models + sheets, in `i18nInit`): the warband's NpcSD subclass with fixed HP, its linked-token and commander-cleared create hook, and Make a Warband; a new boat's tokens are linked too (flag tokenLinked), older boats are linked once on ready by the active GM, and a copied boat's storms count is cleared. |
 | `boat-data-model.mjs` | 115 | Boat data model — WR vessel rules. |
-| `boat-sheet.mjs` | 437 | Ship sheet: type picker, hull, Deck / Weapons / Hold / Notes, siege Fire / Reload / Assemble, repairs; in combat the In the fight card (Move) and Fire at the user's targets, damage applied to a hit ship or creature. |
+| `boat-sheet.mjs` | 440 | Ship sheet: type picker, hull, Deck / Weapons / Hold / Notes, siege Fire / Reload / Assemble, repairs; in combat the In the fight card (Move) and Fire at the user's targets, damage applied to a hit ship or creature. |
 | `ship-rules.mjs` | 310 | Pure ship rules (PGWR pp.118-119): state, repairs, type presets, mount limits, siege weapon state; in the fight (#603 Phase 2) the captain's turn, Move and the moved-this-round Fire lockout, who a siege shot hits, the sinking countdown, the sail check (0 HP or short of Crew) and the Unseaworthy storm roll. |
 | `ship-combat.mjs` | 195 | The ship in the fight (#603 Phase 2), Foundry glue for ship-rules.mjs: Move on the captain's turn (flag shipMoved), the captain's-turn chat line, and sinking that runs itself on the active GM (0 HP rolls 1d4, each combat round counts down with a chat line, flag sinkTick). A ship is in the fight when it has a token on the combat's scene (an unlinked token is a ship of its own and stands for its actor there, so a ship counts once) or its passengers or aboard party fight. |
 | `npc-stat-sheet.mjs` | 287 | The NPC stat block as an ApplicationV2 actor sheet, shared by the Mount and the Warband: header and tabs, HP/AC/level, attacks, specials, features, spells, description, effects and the system's own data-action names (item-attack, roll-hp, cast-npc-spell...) mapped to V2 actions, tab handling and emulateItemDrop. Markup in templates/actors/npc-stat/. |
@@ -513,7 +513,7 @@
 | `vehicle-rolls.mjs` | 81 | Shared helper-roll button handlers. |
 | `mount-load.mjs` | 50 | Shared mount load rule: 5 x STR modifier gear slots plus Sturdy/Wagon, riders at a flat 10 slots each, and a party-stash reservation. |
 | `ship-tokens-core.mjs` | 169 | Ships as tokens, the pure half (#603): each boat type's picture, size and deck, who stands on a turned hull, where they go when it moves, and the round's move on the map. |
-| `ship-tokens.mjs` | 271 | Ships as tokens on the map (#603): picture and size by boat type, dragging or turning a ship carries everyone aboard, and in a fight the drag is the ship's move. |
+| `ship-tokens.mjs` | 325 | Ships as tokens on the map (#603): picture and size by boat type, dragging or turning a ship carries everyone aboard, and in a fight the drag is the ship's move. |
 
 ### 3.14 `scripts/char-builder/` — guided character creation
 
