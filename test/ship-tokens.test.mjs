@@ -225,6 +225,18 @@ test("in a fight the shortest drag is a move, and undoing the GM's placing never
   scene.move({ x: 1020 }, { undo: true });
   await settle();
   assert.equal(boat.flags.shipMoved.feet, 5, "and now the move is");
+  scene.move({ x: 1620 });   // placed again, and left there
+  await settle();
+  assert.equal(boat.flags.shipMoved.feet, 5);
+  for (const [round, x] of [[2, 1020], [3, 1620]]) {   // sails back, then the same way as its own move
+    game.combat.round = round;
+    scene.move({ x });
+    await settle();
+    assert.equal(boat.flags.shipMoved.feet, 30);
+  }
+  scene.move({ x: 1020 }, { undo: true });
+  await settle();
+  assert.equal(boat.flags.shipMoved, undefined, "its own move is undone, whatever was placed in an earlier round");
   game.combat = null;
 });
 

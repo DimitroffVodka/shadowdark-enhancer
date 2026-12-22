@@ -184,7 +184,7 @@ export async function wearPartyHex(token) {
   // A token dressed by an older version wears another picture at another size: re-dress it.
   const { texture } = token;
   if (texture?.src === src && token.width === style.width && token.height === style.height
-    && texture.scaleX === style.texture.scaleX && texture.scaleY === style.texture.scaleY) return;
+    && texture.scaleX === style.texture.scaleX && texture.scaleY === style.texture.scaleY && texture.fit === style.texture.fit) return;
   const grid = token.parent.grid;
   const { x, y } = grid.getTopLeftPoint(grid.getOffset(token.getCenterPoint()));
   await token.update({ ...style, x, y });

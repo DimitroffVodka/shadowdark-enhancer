@@ -75,13 +75,14 @@ const poses = new Map();
 const riding = new Map();
 /** Feet this client's ship moves count for in the fight, until they are saved. */
 const counting = new Map();
-/** Where this client's GM placed ships, [{from, to}] by uuid: undoing one of these gives the ship's own move nothing back. */
+/** Where this client's GM placed ships, [{from, to, round}] by uuid: undoing one of these that round gives the ship's own move nothing back. */
 const placings = new Map();
+const roundNow = () => `${game.combat?.id}.${game.combat?.round}`;
 
 /** Is this undo one of those? It is taken off the list. */
 function undoesPlacing(doc, from, to) {
   const list = placings.get(doc.uuid) ?? [];
-  const i = list.findLastIndex((p) => p.from.x === to.x && p.from.y === to.y && p.to.x === from.x && p.to.y === from.y);
+  const i = list.findLastIndex((p) => p.round === roundNow() && p.from.x === to.x && p.from.y === to.y && p.to.x === from.x && p.to.y === from.y);
   if (i >= 0) list.splice(i, 1);
   return i >= 0;
 }
@@ -104,7 +105,7 @@ function onPreUpdateToken(doc, changes, options) {
   if (verdict.moved !== undefined) counting.set(doc.uuid, verdict.moved);
   if (verdict.placed) {
     ui.notifications?.info(game.i18n.format("SDE.ship.notify.placed", { name: doc.name }));
-    placings.set(doc.uuid, [...(placings.get(doc.uuid) ?? []), { from, to }]);
+    placings.set(doc.uuid, [...(placings.get(doc.uuid) ?? []), { from, to, round: roundNow() }]);
   }
   // Every client is told where it was: the one that carries the crew may not have seen this ship move before.
   options[MODULE_ID] = { ...options[MODULE_ID], shipFrom: { ...options[MODULE_ID]?.shipFrom, [doc.id]: from } };

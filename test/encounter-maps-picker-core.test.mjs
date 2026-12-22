@@ -405,6 +405,11 @@ describe("what is chosen", () => {
     assert.equal(model.chosen, null);
   });
 
+  test("a camp battle's own map, on record as the camp map, opens as its day map with Camp on, whatever is pinned", () => {
+    const model = pickerModel({ ...base, prefs: { forest: { pinned: "forest-road" } }, camping: true, selected: { mapId: campOf({ id: "forest-woods" }).id, sceneId: "lib" } });
+    assert.deepEqual(model.result, { mapId: "forest-woods", variant: "camp", night: false });
+  });
+
   test("Camp is possible only on a map with camp art, and the ask is kept for the next one that has it", () => {
     const on = pickerModel({ ...base, camping: true });
     assert.deepEqual([on.campAvailable, on.camp], [true, true]);

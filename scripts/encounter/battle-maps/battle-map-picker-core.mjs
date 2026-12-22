@@ -245,7 +245,9 @@ export function pickerModel({
   const def = rule.map;
 
   let sel = null;
-  if (selected?.mapId && byId.has(selected.mapId)) sel = { mapId: selected.mapId };
+  // A camp battle is on record under the camp map's own id; the list has its day map.
+  const asked = selected?.mapId ? byId.get(selected.mapId) ?? [...byId.values()].find((m) => campOf(m)?.id === selected.mapId) : null;
+  if (asked) sel = { mapId: asked.id };
   else if (selected?.sceneId && sceneList.some((s) => s.id === selected.sceneId)) sel = { sceneId: selected.sceneId };
   else if (def) sel = { mapId: def.id };
 

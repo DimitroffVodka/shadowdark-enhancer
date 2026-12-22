@@ -58,8 +58,8 @@ export function setUpArgs({ enc, terrain = null, hex = null, originSceneId = nul
   return args;
 }
 
-/** What Change map opens the picker with: the battle's terrain, its map and its look as they stand. */
-export const pickerArgs = (battle, now) => ({ terrain: battle?.terrain ?? null, mapId: battle?.mapId ?? null, ...withVariant(battle?.variant, now) });
+/** What Change map opens the picker with: the battle's terrain, its map or the GM's own scene, and its look as they stand. */
+export const pickerArgs = (battle, now) => ({ terrain: battle?.terrain ?? null, mapId: battle?.mapId ?? null, sceneId: battle?.sceneId ?? null, ...withVariant(battle?.variant, now) });
 
 // ─── The posted card ────────────────────────────────────────────────────────
 

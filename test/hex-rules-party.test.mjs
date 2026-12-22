@@ -67,7 +67,7 @@ test("the party token wears the standard at the party's size, and one dressed by
   const grid = { getOffset: () => ({ i: 0, j: 0 }), getTopLeftPoint: () => ({ x: 0, y: 0 }) };
   const token = (texture) => ({ parent: { grid: { ...grid, isHexagonal: true } }, actor: null, width: 1, height: 1, texture, updates: [],
     getCenterPoint: () => ({ x: 50, y: 50 }), async update(data) { this.updates.push(data); } });
-  const dressed = token({ src: PARTY_TOKEN_IMG, scaleX: PARTY_TOKEN_ART_SCALE, scaleY: PARTY_TOKEN_ART_SCALE });
+  const dressed = token({ src: PARTY_TOKEN_IMG, fit: "fill", scaleX: PARTY_TOKEN_ART_SCALE, scaleY: PARTY_TOKEN_ART_SCALE });
   await wearPartyHex(dressed);
   assert.equal(dressed.updates.length, 0, "already dressed: left alone");
   const older = token({ src: PARTY_TOKEN_IMG, scaleX: 1, scaleY: 1 });
@@ -79,4 +79,7 @@ test("the party token wears the standard at the party's size, and one dressed by
   const aboard = { ...token({ src: PARTY_TOKEN_IMG }), actor: { getFlag: () => "Actor.gull" } };
   await wearPartyHex(aboard);
   assert.deepEqual([aboard.updates[0].texture.src, aboard.updates[0].texture.fit], ["gull.webp", "contain"], "a ship's long picture is not squashed");
+  const squashed = { ...token({ ...aboard.updates[0].texture, fit: "fill" }), actor: aboard.actor };
+  await wearPartyHex(squashed);
+  assert.equal(squashed.updates[0]?.texture.fit, "contain", "one an older version squashed is put right");
 });
