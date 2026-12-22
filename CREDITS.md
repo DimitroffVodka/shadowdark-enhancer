@@ -133,11 +133,13 @@ Built maps:
 | Wide open sea | [Ocean Water Textures](https://2minutetabletop.com/product/ocean-water-textures/), [Ocean Surface Assets](https://2minutetabletop.com/product/ocean-surface-assets/) | Ross McConnell |
 | Ice floes (open water) | [Ocean Water Textures](https://2minutetabletop.com/product/ocean-water-textures/), [Snowy Winter Assets](https://2minutetabletop.com/product/snowy-winter-assets/) | Ross McConnell |
 
-Ship tokens (`assets/ships/`), each the product's own ship cut out and rescaled to 100 pixels a square:
+Ship tokens (`assets/ships/`), each the product's own ship cut out and rescaled:
 
 | Token | Product | Author |
 |---|---|---|
 | Rowboat | [Rowboat](https://2minutetabletop.com/product/rowboat/) | Ross McConnell |
+| Canoe | [Camp Tokens](https://2minutetabletop.com/product/camp-tokens/) | Ross McConnell |
+| Schooner (Sloop, Sailboat) | [The Schooner](https://2minutetabletop.com/product/schooner/), its two deck layers joined | Ross McConnell |
 | Longship | [Viking Longship](https://2minutetabletop.com/product/viking-longship/) | Ross McConnell |
 | Galleon | [The Galleon](https://2minutetabletop.com/product/galleon-ship/) | Ross McConnell |
 

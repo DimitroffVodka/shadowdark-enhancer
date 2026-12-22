@@ -1,8 +1,8 @@
 /**
  * Shadowdark Enhancer — ships as tokens (#603 Phase 3), the pure half.
  *
- * Each boat type of PGWR p.118 has a picture and a real size: three hulls for eight types, the small open boats a
- * rowboat, the Longboat a longship, the sailing ships a galleon. The pictures lie bow to the right at rotation 0,
+ * Each boat type of PGWR p.118 has a picture and a real size: five hulls for eight types, the Raft sharing the
+ * rowboat, the Junk the galleon, the Sloop and the Sailboat a schooner; the Longboat is a longship. The pictures lie bow to the right at rotation 0,
  * 100 px a square. Positions are token documents' top-left pixels and sizes grid squares, as Foundry stores them;
  * Foundry turns only a token's picture, about its middle, so who is aboard a turned ship is worked out here.
  */
@@ -18,11 +18,13 @@ export const SHIP_ART_DIR = `modules/${MODULE_ID}/assets/ships`;
 const HULLS = {
   rowboat: { width: 10, height: 4, deck: [2, 1, 8, 3], outline: [[0.5, 2], [2, 1], [4, 0.4], [6, 0.4], [8, 1.1], [9.5, 2], [8, 2.9], [6, 3.6], [4, 3.6], [2, 3]] },
   longship: { width: 18, height: 4, deck: [2, 1, 15, 3], outline: [[0.5, 2], [2, 1], [4, 0.4], [14, 0.4], [16, 1.2], [17.5, 2], [16, 2.8], [14, 3.6], [4, 3.6], [2, 3]] },
+  canoe: { width: 8, height: 3, deck: [1, 1, 7, 2], outline: [[0.1, 1.5], [1, 0.8], [2, 0.5], [3.5, 0.2], [4.5, 0.2], [6, 0.6], [7, 1], [7.9, 1.5], [7, 2.1], [6, 2.4], [4.5, 2.8], [3.5, 2.8], [2, 2.5], [1, 2.1]] },
+  schooner: { width: 15, height: 6, deck: [2, 1, 11, 5], outline: [[0.2, 1.2], [2, 0.9], [4.4, 0.5], [8.6, 0.5], [11, 1.2], [13, 1.7], [14.8, 2.2], [14.8, 3.8], [13, 4.3], [11, 4.8], [8.6, 5.5], [4.4, 5.5], [2, 5], [0.2, 4.8]] },
   galleon: { width: 22, height: 7, deck: [5, 1, 15, 6], outline: [[0.6, 1.7], [3, 0.9], [8, 0.4], [14, 0.4], [17, 1.4], [21.2, 3.2], [21.2, 3.8], [17, 5.6], [14, 6.6], [8, 6.6], [3, 6.1], [0.6, 5.3]] },
 };
-const TYPES = { raft: "rowboat", canoe: "rowboat", rowboat: "rowboat", longboat: "longship", sailboat: "galleon", sloop: "galleon", junk: "galleon", galleon: "galleon" };
+const TYPES = { raft: "rowboat", canoe: "canoe", rowboat: "rowboat", longboat: "longship", sailboat: "schooner", sloop: "schooner", junk: "galleon", galleon: "galleon" };
 
-/** The deck a boat type has (#602): "rowboat", "longship" or "galleon"; null for a type the book doesn't name. */
+/** The hull a boat type has (#602), a key of HULLS; null for a type the book doesn't name. */
 export const deckFor = (boatType) => TYPES[String(boatType ?? "").trim().toLowerCase()] ?? null;
 
 /** A boat type's token: its picture, size in squares and deck; null for a type the book doesn't name. */

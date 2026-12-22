@@ -612,16 +612,18 @@ describe("partyZone", () => {
 });
 
 describe("ships on the water (#602, #603)", () => {
-  test("a boat type fights on the deck PGWR p.118 makes it: small boats a rowboat, the Longboat a longship, sailing ships a galleon", () => {
-    for (const t of ["Raft", "Canoe", "Rowboat", " rowboat "]) assert.equal(deckFor(t), "rowboat", t);
+  test("a boat type of PGWR p.118 has its hull: a raft shares the rowboat's, a junk the galleon's, a Sloop and a Sailboat the schooner's", () => {
+    for (const t of ["Raft", "Rowboat", " rowboat "]) assert.equal(deckFor(t), "rowboat", t);
     assert.equal(deckFor("Longboat"), "longship");
-    for (const t of ["Sailboat", "Sloop", "Junk", "Galleon"]) assert.equal(deckFor(t), "galleon", t);
+    for (const t of ["Sailboat", "Sloop"]) assert.equal(deckFor(t), "schooner", t);
+    for (const t of ["Junk", "Galleon"]) assert.equal(deckFor(t), "galleon", t);
+    assert.equal(deckFor("Canoe"), "canoe");
     assert.equal(deckFor("Airship"), null);
     assert.equal(deckFor(undefined), null);
   });
   test("a ship fights on the hex's own open water; a galleon on a river on the open sea", () => {
     for (const water of WATER_TERRAINS) {
-      for (const deck of ["rowboat", "longship", "galleon"]) {
+      for (const deck of ["canoe", "rowboat", "schooner", "longship", "galleon"]) {
         const map = shipWater(deck, water);
         assert.ok(map.open && map.boat, `${deck} on ${water}`);
         assert.equal(map.terrains[0], deck === "galleon" && water === "river" ? "ocean" : water);

@@ -75,7 +75,7 @@ test("dressing: the picture and size for the type, about the same middle; a GM's
   assert.deepEqual(core.dressShip(plain, "Galleon", { ...on, battle: false }), { "texture.src": ART });
   assert.equal(core.dressShip({ ...plain, src: "my-own-ship.png" }, "Galleon", on), null);
   assert.equal(core.dressShip(plain, "Airship", on), null);
-  assert.equal(core.dressShip({ ...plain, width: 22, height: 7, src: ART }, "Sloop", on), null, "already right");
+  assert.equal(core.dressShip({ ...plain, width: 22, height: 7, src: ART }, "Galleon", on), null, "already right");
   assert.equal(core.dressShip({ ...plain, width: 22, height: 7, src: ART }, "Rowboat", on).width, 10, "another type, another ship");
   assert.equal(core.dressShip({ ...plain, width: 12, height: 4, src: ART }, "Galleon", on), null, "a size the GM set stays");
 });

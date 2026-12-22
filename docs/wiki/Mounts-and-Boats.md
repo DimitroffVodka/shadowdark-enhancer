@@ -192,9 +192,10 @@ Deck with the Captain role to move.
 ### The ship on the map
 
 A ship's token is the ship. Pick a boat type on the sheet and its token takes
-that type's picture, and on a battle map its real size: a rowboat 10 by 4
-squares, a longship 18 by 4, a galleon 22 by 7. The Canoe and Raft use the
-rowboat, the Longboat the longship, and the Sailboat, Sloop and Junk the galleon.
+that type's picture, and on a battle map its real size in squares: Canoe 8 by 3,
+Rowboat 10 by 4, Sloop and Sailboat (a schooner) 15 by 6, Longboat (a longship)
+18 by 4, Galleon 22 by 7. The Raft uses the rowboat's picture and the Junk the
+galleon's.
 A picture you chose yourself is left alone. On a hex map a ship is one hex.
 
 **Drag or turn the ship and everyone standing on it goes along**, keeping their
