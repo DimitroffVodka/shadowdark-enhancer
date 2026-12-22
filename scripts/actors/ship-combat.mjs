@@ -10,7 +10,7 @@
  * Automatic work runs on the active GM only.
  *
  * Flags on the Boat actor:
- *   shipMoved = { combatId, round }  the round the ship last moved
+ *   shipMoved = { combatId, round, feet }  the round the ship last moved, and how far on the map
  *   sinkTick  = { combatId, round }  the round the sinking last counted
  */
 
@@ -19,6 +19,7 @@ import { isActiveGM } from "../shared/gm-relay.mjs";
 import { ABOARD_FLAG } from "../party/party-core.mjs";
 import { Party } from "../party/party.mjs";
 import { thisRound, isCaptainTurn, moveRefusal, moveFeet, startsSinking, sinkingTick, shipState, hullDown } from "./ship-rules.mjs";
+import { mapMove } from "./ship-tokens-core.mjs";
 
 const BOAT = `${MODULE_ID}.boat`;
 const F = (key, data) => game.i18n.format(key, data);
@@ -42,8 +43,8 @@ const captainOf = (sys) => (sys.roles ?? []).find((r) => r.role === "captain" &&
 /** Has the ship moved this combat round? */
 export const shipMoved = (boat, combat = currentCombat()) => thisRound(boat.getFlag(MODULE_ID, "shipMoved"), combat);
 
-/** Why Move is refused now, as an i18n key, or null. */
-export function shipMoveRefusal(boat) {
+/** Why the ship may not move now, as an i18n key, or null. `moved` overrides whether it already has. */
+function moveRefusalNow(boat, { moved } = {}) {
   const combat = currentCombat();
   return moveRefusal({
     combat,
@@ -51,23 +52,53 @@ export function shipMoveRefusal(boat) {
     down: hullDown(boat.system),
     hasCaptain: !!captainOf(boat.system),
     captainTurn: isCaptainTurn(boat.system.roles, boat.system.occupants, turnUuids()),
-    moved: shipMoved(boat, combat),
+    moved: moved ?? shipMoved(boat, combat),
   });
 }
+
+/** Why Move is refused now, as an i18n key, or null. */
+export const shipMoveRefusal = (boat) => moveRefusalNow(boat);
 
 /** Move: the ship moves near (double near when Fast) on its captain's turn; its siege weapons can't fire this round. */
 export async function moveShip(boat) {
   const why = shipMoveRefusal(boat);
   if (why) { ui.notifications?.warn(F(why, { name: boat.name })); return false; }
+  await markMoved(boat, 0);
+  return true;
+}
+
+/** The ship has moved this round, `feet` of it on the map; the chat line comes with the first of them. */
+async function markMoved(boat, feet) {
   const combat = currentCombat();
-  await boat.setFlag(MODULE_ID, "shipMoved", { combatId: combat.id, round: combat.round });
+  if (!combat) return;
+  const already = shipMoved(boat, combat);
+  await boat.setFlag(MODULE_ID, "shipMoved", { combatId: combat.id, round: combat.round, feet });
+  if (already) return;
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor: boat }),
     content: `<p>${F(boat.system.properties?.fast ? "SDE.ship.chat.movesFast" : "SDE.ship.chat.moves", { name: esc(boat.name), feet: moveFeet(boat.system) })}</p>`,
     flags: { [MODULE_ID]: { vehicleRoll: true } },
   });
-  return true;
 }
+
+/**
+ * The ship's token moved on the map (PGWR p.118), before it is saved: may it, and how many feet of its move are then
+ * used. A ship outside a running fight on its scene goes where it likes. Undoing a move gives its feet back.
+ * @returns {{ok:boolean, why?:string, left?:number, moved?:number, placed?:boolean}}
+ */
+export function shipMapMove(doc, { feet, undo = false }) {
+  const boat = doc.actor;
+  const combat = currentCombat();
+  if (!combat || (game.combat.scene && game.combat.scene.id !== doc.parent?.id)) return { ok: true };
+  const used = shipMoved(boat, combat) ? Number(boat.getFlag(MODULE_ID, "shipMoved")?.feet ?? 0) : 0;
+  // Further than it has used: the GM's placing it is what is undone, and the ship's own move stands.
+  if (undo) return feet > 0 && feet <= used ? { ok: true, moved: used - feet } : { ok: true };
+  const limit = moveFeet(boat.system);
+  return { ...mapMove({ why: moveRefusalNow(boat, { moved: false }), feet, used, limit, isGM: game.user.isGM }), left: Math.max(0, limit - used) };
+}
+
+/** That move is saved: the ship has used `feet` this round. None left used (an undone move) and it hasn't moved. */
+export const recordMapMove = (boat, feet) => (feet > 0 ? markMoved(boat, feet) : boat.unsetFlag(MODULE_ID, "shipMoved"));
 
 /** Sinking starts: 1d4 rounds (PGWR p.118). In combat the first round counts at the next round. */
 export async function beginSinking(boat, combat = currentCombat()) {

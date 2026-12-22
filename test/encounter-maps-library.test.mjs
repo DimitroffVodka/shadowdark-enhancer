@@ -38,8 +38,7 @@ import {
 } from "../scripts/encounter/battle-maps/constants.mjs";
 import {
   ENCOUNTER_MAPS,
-  deckFor,
-  deckMap,
+  shipWater,
   campVariantOf,
   enabledMapsFor,
   getEncounterMap,
@@ -50,6 +49,7 @@ import {
   pickVariant,
   resolveDefaultMap,
 } from "../scripts/encounter/battle-maps/encounter-maps.mjs";
+import { deckFor } from "../scripts/actors/ship-tokens-core.mjs";
 
 // Repo root is one level up from this test file's directory.
 const REPO = fileURLToPath(new URL("../", import.meta.url));
@@ -311,6 +311,11 @@ const GROUND = {
   "river-longship": [[1500, 700, 2400, 900]],             // 700 px higher, on the river's middle line
   "arctic-sea-galleon": [[1100, 1300, 2400, 1700]],
   "lake-galleon": [[1100, 1300, 2400, 1700]],
+  // Open water has no deck: where a ship is set down, which is water. Clear of the rocks, the ice and the river's banks.
+  "river-open-water": [[1700, 700, 2300, 900]],
+  "lake-open-water": [[2700, 2000, 3300, 2500]],
+  "ocean-open-water": [[2700, 2000, 3300, 2500]],
+  "arctic-sea-open-water": [[2700, 2000, 3300, 2500]],
   "forest-woods-camp": CAMP,
   "forest-road-camp": [[1300, 1700, 2700, 2600]],        // below the road
   "grassland-open-camp": CAMP,
@@ -606,7 +611,7 @@ describe("partyZone", () => {
   });
 });
 
-describe("decks (#602)", () => {
+describe("ships on the water (#602, #603)", () => {
   test("a boat type fights on the deck PGWR p.118 makes it: small boats a rowboat, the Longboat a longship, sailing ships a galleon", () => {
     for (const t of ["Raft", "Canoe", "Rowboat", " rowboat "]) assert.equal(deckFor(t), "rowboat", t);
     assert.equal(deckFor("Longboat"), "longship");
@@ -614,21 +619,19 @@ describe("decks (#602)", () => {
     assert.equal(deckFor("Airship"), null);
     assert.equal(deckFor(undefined), null);
   });
-  test("the deck on the hex's water when the library has it, else that deck on the water it has", () => {
-    assert.equal(deckMap("rowboat", "lake").id, "lake-calm");
-    assert.equal(deckMap("rowboat", "river").id, "river-rowboat");
-    assert.equal(deckMap("longship", "arctic_sea").id, "arctic-sea-ice-floes");
-    assert.equal(deckMap("galleon", "ocean").id, "ocean-open-sea");
-    assert.equal(deckMap("galleon", "arctic_sea").id, "arctic-sea-galleon");
-    assert.equal(deckMap("rowboat", "arctic_sea").id, "arctic-sea-rowboat");
-    assert.equal(deckMap("galleon", "river").id, "ocean-open-sea", "a galleon would fill the river bank to bank: open water, not a river's banks");
-    assert.equal(deckMap(null, "lake"), null);
+  test("a ship fights on the hex's own open water; a galleon on a river on the open sea", () => {
     for (const water of WATER_TERRAINS) {
       for (const deck of ["rowboat", "longship", "galleon"]) {
-        if (water === "river" && deck === "galleon") continue;
-        assert.ok(deckMap(deck, water).terrains.includes(water), `${deck} on ${water} has a map of its own`);
+        const map = shipWater(deck, water);
+        assert.ok(map.open && map.boat, `${deck} on ${water}`);
+        assert.equal(map.terrains[0], deck === "galleon" && water === "river" ? "ocean" : water);
       }
     }
-    for (const m of ENCOUNTER_MAPS.filter((x) => x.boat)) assert.ok(["rowboat", "longship", "galleon"].includes(m.deck), `${m.id} names its deck`);
+    assert.equal(shipWater(null, "lake"), null);
+    assert.equal(shipWater("galleon", "forest"), null);
+  });
+  test("open water comes after the maps with a boat painted on, so it is no terrain's default; the others name their deck", () => {
+    for (const t of WATER_TERRAINS) assert.ok(!mapsForTerrain(t)[0].open, t);
+    for (const m of ENCOUNTER_MAPS.filter((x) => x.boat && !x.open)) assert.ok(["rowboat", "longship", "galleon"].includes(m.deck), `${m.id} names its deck`);
   });
 });

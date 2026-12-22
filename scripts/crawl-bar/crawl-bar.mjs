@@ -420,6 +420,7 @@ export const CrawlBar = {
       case "battle":
       case "bringTable":
       case "changeBattleMap":
+      case "enemyShip":
         TravelBar.battle(action);
         break;
 

@@ -48,6 +48,8 @@ import { replaceModuleFlag } from "../shared/module-flags.mjs";
 // (Scene#_preUpdateDescendantDocuments). Ctrl+Z then finds the move itself.
 const UNRECORDED = { isUndo: true };
 
+const BOAT = `${MODULE_ID}.boat`;
+
 /** Feet of the straight segment a token update moves (terrain deferred: multiplier 1). */
 function updateFeet(doc, changes) {
   const scene = doc.parent;
@@ -435,6 +437,8 @@ export const MovementTracker = {
     if (opts?.[MODULE_ID]?.mountGrow) return; // a mount's token grown to 2x2 when mounted (#326): a size change, not a move
     // A rider carried by its mount (#326): the mount's move paid for it, and the out-of-turn lock does not apply.
     if (isCarryMovement(opts?._movement?.[doc.id])) { delete this._pendingDeduct[doc.id]; return; }
+    // A ship moves by its captain's turn and its own limit (ship-tokens.mjs), not by this budget.
+    if (doc.actor?.type === BOAT) return;
     const moves = changes.x !== undefined || changes.y !== undefined;
     // Compute and cache the distance now, while we still have old position.
     if (moves && CrawlState.isActive) {

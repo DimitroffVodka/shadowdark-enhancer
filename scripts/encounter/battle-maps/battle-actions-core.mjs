@@ -98,11 +98,11 @@ export function readStash(stash) {
 
 // ─── The panel ──────────────────────────────────────────────────────────────
 
-/** Which controls the panel offers for a battle (null: none yet). A battle can be taken down from either stage. */
+/** Which controls the panel offers for a battle (null: none yet). An enemy ship comes only onto open water (`openWater`, describeBattle's). A battle can be taken down from either stage. */
 export function battleControls(battle) {
-  if (!battle) return { start: true, bring: false, change: false, back: false };
+  if (!battle) return { start: true, bring: false, change: false, ship: false, back: false };
   const staged = battle.status === BATTLE_STATUS.staged;
-  return { start: false, bring: staged, change: staged, back: true };
+  return { start: false, bring: staged, change: staged, ship: staged && !!battle.openWater, back: true };
 }
 
 // The readout is worded by the preload part (encounter-preload-core.mjs describeSnapshot), so "ready" and

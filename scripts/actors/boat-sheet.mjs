@@ -23,7 +23,7 @@ const F = (key, data) => game.i18n.format(key, data);
 const esc = (s) => foundry.utils.escapeHTML(String(s ?? ""));
 
 /** Imported boats (the Importer's PGWR p.118 rows), by lowercased type name. */
-async function importedBoats() {
+export async function importedBoats() {
   const out = new Map();
   const pack = findMonsterPack();
   if (!pack) return out;

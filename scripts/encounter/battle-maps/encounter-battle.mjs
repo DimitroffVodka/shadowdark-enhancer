@@ -39,10 +39,12 @@ import { replaceModuleFlag } from "../../shared/module-flags.mjs";
 import { tokenSourceFor, worldActorFor } from "../../shared/token-placement.mjs";
 import { Party, isLegacyParty, isNativeParty } from "../../party/party.mjs";
 import { ABOARD_FLAG } from "../../party/party-core.mjs";
+import { deckFor, deckZone, isShipArt, shipAt, shipLook } from "../../actors/ship-tokens-core.mjs";
+import { _isPlaceholderArt } from "../../shared/art-utils.mjs";
 import { makeQueue } from "../../quests/quest-core.mjs";
 import { BATTLE_STATUS, FLAGS, GRID_PX, SETTINGS, WATER_TERRAINS } from "./constants.mjs";
 import {
-  battleTokens, centralZone, dealPictures, foePlan, layoutMixed, newBattleRecord, numberedNames, rectOf, resolveVariant,
+  alongside, battleTokens, centralZone, dealPictures, foePlan, layoutMixed, newBattleRecord, numberedNames, rectOf, resolveVariant,
   tokensToRemove, variantName,
 } from "./encounter-battle-core.mjs";
 
@@ -109,6 +111,24 @@ async function loadParty({ travelling = false } = {}) {
   return out;
 }
 
+const BOAT = `${MODULE_ID}.boat`;
+const isShip = (token) => token.actor?.type === BOAT;
+/** On a token: this is the foes' ship. On an actor: the boat type it was made for, so the next battle finds it. */
+const ENEMY_SHIP = "enemyShip";
+
+/** The world actor an enemy ship of a type is made from: made once, with the stats of the GM's imported boat. Its tokens are ships of their own. */
+async function enemyShipActor(boatType) {
+  const found = game.actors.contents.find((a) => a.type === BOAT && a.flags?.[MODULE_ID]?.[ENEMY_SHIP] === boatType);
+  if (found) return found;
+  const [{ importedBoats }, { presetUpdate }] = await Promise.all([import("../../actors/boat-sheet.mjs"), import("../../actors/ship-rules.mjs")]);
+  const src = (await importedBoats()).get(boatType.toLowerCase());
+  if (!src) notify("info", "SDE.ship.notify.noPreset", { type: boatType });
+  return Actor.implementation.create(foundry.utils.expandObject({
+    name: L("SDE.encounterMaps.enemyShip.name", { type: boatType }), type: BOAT, [`flags.${MODULE_ID}.${ENEMY_SHIP}`]: boatType,
+    "prototypeToken.disposition": CONST.TOKEN_DISPOSITIONS.HOSTILE, ...(src ? presetUpdate(boatType, src) : { "system.boatType": boatType }),
+  }));
+}
+
 /** What the battle reaches into. Loaded when first used; tests replace the fields (test/encounter-maps-battle.test.mjs). */
 export const _deps = {
   maps: () => import("./encounter-maps.mjs"),
@@ -118,6 +138,7 @@ export const _deps = {
   foe: loadFoe,
   party: loadParty,
   ship: loadShip,
+  enemyShip: enemyShipActor,
 };
 
 /** Setting, or `fallback` when it is not registered (the world has not been given the setting yet). */
@@ -263,8 +284,8 @@ async function choose({ mapId, sceneId, terrain, night, camping, deck = null }) 
     return { scene, map: null, camp: false, night: false };
   }
   const library = await _deps.maps();
-  // Aboard a ship on the water (#602), the ship's deck on the hex's water; the GM's own pick still wins.
-  const aboard = !mapId && deck && WATER_TERRAINS.includes(terrain) ? library.deckMap(deck, terrain) : null;
+  // Aboard a ship on the water (#602), the hex's open water with the ship on it; the GM's own pick still wins.
+  const aboard = !mapId && deck && WATER_TERRAINS.includes(terrain) ? library.shipWater(deck, terrain) : null;
   const base = mapId
     ? library.getEncounterMap(mapId)
     : aboard ?? library.resolveDefaultMap(terrain, library.normalizePrefs(setting(SETTINGS.prefs, {})));
@@ -306,16 +327,19 @@ async function partyAreaOf(scene, map) {
 /** A token's footprint in squares (its larger side). */
 const footprint = (width, height) => Math.max(Number(width) || 1, Number(height) || 1);
 
-/** The px rects of the tokens already on a scene, in map px (the scene rect's origin taken off). */
+/** The px rects of the tokens already on a scene, in map px (the scene rect's origin taken off). A ship is ground, not in the way. */
 function rectsOnScene(scene, grid) {
   const { sceneX, sceneY } = scene.dimensions;
-  return scene.tokens.contents.map((t) => ({ x: t.x - sceneX, y: t.y - sceneY, width: t.width * grid, height: t.height * grid }));
+  return scene.tokens.contents.filter((t) => !isShip(t)).map((t) => ({ x: t.x - sceneX, y: t.y - sceneY, width: t.width * grid, height: t.height * grid }));
 }
 
 /**
  * Where a battle's party and foes go on a scene: the party against the edge of its zone that faces the foes, the foes
  * in the strip the distance roll puts them in, or in the zone the map names for them. Map px; the caller adds the
  * scene rect's origin.
+ *
+ * With the party's ship on the map it is set down on the middle of the party's zone, the party stands on its deck, and
+ * the distance runs from its hull. An enemy ship lies alongside it at that distance, and the foes stand on its deck.
  * @param {object} p
  * @param {Scene} p.scene
  * @param {number[]} p.partyArea    [x0, y0, x1, y1]
@@ -323,20 +347,26 @@ function rectsOnScene(scene, grid) {
  * @param {number[]} p.pcSizes      footprints of the party's tokens
  * @param {number[]} p.foeSizes     footprints of the foes' tokens
  * @param {number} [p.distanceRoll]
- * @returns {{pcs:Array<{x:number,y:number}>, foes:Array<{x:number,y:number}>}}
+ * @param {object|null} [p.ship]    shipLook of the party's ship, and of the foes'
+ * @param {object|null} [p.enemy]
+ * @returns {{pcs:Array<{x:number,y:number}>, foes:Array<{x:number,y:number}>, ship:{x:number,y:number}|null, enemy:{x:number,y:number}|null}}
  */
-function placementsFor({ scene, partyArea, foesZone, pcSizes, foeSizes, distanceRoll }) {
+function placementsFor({ scene, partyArea, foesZone, pcSizes, foeSizes, distanceRoll, ship = null, enemy = null }) {
   const grid = scene.grid?.size ?? GRID_PX;
   const { sceneWidth, sceneHeight } = scene.dimensions;
   const bounds = [0, 0, sceneWidth, sceneHeight];
-  const plan = foePlan({
-    map: { width: sceneWidth, height: sceneHeight, foes: foesZone }, partyZone: partyArea, distanceRoll, grid, size: Math.max(1, ...foeSizes),
-  });
+  const map = { width: sceneWidth, height: sceneHeight, foes: foesZone };
+  const at = ship ? shipAt(ship, { x: (partyArea[0] + partyArea[2]) / 2, y: (partyArea[1] + partyArea[3]) / 2 }, grid) : null;
+  const hull = at ? [at.x, at.y, at.x + ship.width * grid, at.y + ship.height * grid] : partyArea;
+  const enemyAt = enemy ? alongside({ map, box: hull, ship: enemy, distanceRoll, grid }) : null;
+  const plan = enemyAt
+    ? { zone: deckZone(enemy, enemyAt, grid), side: enemyAt.side, from: enemyAt.side === "bottom" ? "top" : "bottom" }
+    : foePlan({ map, partyZone: hull, distanceRoll, grid, size: Math.max(1, ...foeSizes), beam: !!ship });
   const occupied = rectsOnScene(scene, grid);
-  const pcs = layoutMixed({ zone: partyArea, sizes: pcSizes, grid, occupied, bounds, from: plan.side });
+  const pcs = layoutMixed({ zone: at ? deckZone(ship, at, grid) : partyArea, sizes: pcSizes, grid, occupied, bounds, from: plan.side });
   const taken = [...occupied, ...pcs.map((p, i) => rectOf(p, pcSizes[i], grid))];
   const foes = layoutMixed({ zone: plan.zone, sizes: foeSizes, grid, occupied: taken, bounds, from: plan.from });
-  return { pcs, foes };
+  return { pcs, foes, ship: at, enemy: enemyAt };
 }
 
 // ─── Tokens ─────────────────────────────────────────────────────────────────
@@ -380,6 +410,19 @@ function tokenData({ source, actor, link = false, friendly = false }, spot, { sc
   if (friendly) data.disposition = CONST.TOKEN_DISPOSITIONS?.FRIENDLY ?? 1;
   if (!scene.grid?.isHexagonal && data.shape === CONST.TOKEN_SHAPES.ELLIPSE_1) data.shape = CONST.TOKEN_SHAPES.RECTANGLE_1;
   data.flags = { ...data.flags, [MODULE_ID]: { ...data.flags?.[MODULE_ID], [FLAGS.token]: battleId } };
+  return data;
+}
+
+/** Creation data for a ship on open water: its picture (the GM's own, if they chose one), its real size, and which side it is on. */
+function shipData(actor, look, spot, ctx, { enemy = false } = {}) {
+  const proto = actor.prototypeToken?.toObject?.() ?? { ...actor.prototypeToken };
+  const own = proto.texture?.src;
+  const data = tokenData({ source: proto, actor, friendly: !enemy }, spot, { ...ctx, art: !own || isShipArt(own) || _isPlaceholderArt(own) ? look.src : own });
+  Object.assign(data, { name: proto.name || actor.name, width: look.width, height: look.height, rotation: 0, actorLink: !enemy });
+  if (enemy) {
+    data.disposition = CONST.TOKEN_DISPOSITIONS?.HOSTILE ?? -1;
+    data.flags[MODULE_ID][ENEMY_SHIP] = true;
+  }
   return data;
 }
 
@@ -493,7 +536,8 @@ async function setUpBattle({
 } = {}) {
   if (!gmOnly()) return null;
   return guarded(async () => {
-    const deck = (await _deps.maps()).deckFor?.((await _deps.ship({ travelling }))?.system?.boatType) ?? null;
+    const ship = await _deps.ship({ travelling });
+    const deck = deckFor(ship?.system?.boatType);
     const choice = await choose({ mapId, sceneId, terrain, deck, ...resolveVariant({ variant, night, camping }) });
     if (!choice) return null;
 
@@ -529,6 +573,7 @@ async function setUpBattle({
 
     const count = foe ? Math.max(1, Math.floor(Number(encounter.count)) || 1) : 0;
     const foeSize = foe ? footprint(foe.source.width, foe.source.height) : 1;
+    const look = map?.open ? shipLook(ship?.system?.boatType) : null;
     const spots = placementsFor({
       scene,
       partyArea: await partyAreaOf(scene, map),
@@ -536,6 +581,7 @@ async function setUpBattle({
       pcSizes: pcs.map((p) => footprint(p.source.width, p.source.height)),
       foeSizes: Array(count).fill(foeSize),
       distanceRoll: encounter?.distanceRoll,
+      ship: look,
     });
 
     const record = newBattleRecord({
@@ -546,6 +592,7 @@ async function setUpBattle({
     const names = foe ? foeNames(foe, scene, count) : null;
     const art = foe ? dealPictures(foe.images, count) : [];
     const ids = await placeTokens(scene, [
+      ...(look ? [shipData(ship, look, spots.ship, ctx)] : []),
       ...pcs.map((p, i) => tokenData(p, spots.pcs[i], ctx)),
       ...spots.foes.map((spot, i) => tokenData(foe, spot, { ...ctx, name: names?.[i], art: art[i] })),
     ], record.id);
@@ -609,10 +656,14 @@ async function changeBattleMap(battleId, { mapId = null, sceneId = null, variant
     const owned = battleTokens(battle, from.tokens.contents);
     // The ship's passengers (#602) are friendly and go with the party.
     const isPc = (t) => t.actor?.type === "Player" || t.disposition === (CONST.TOKEN_DISPOSITIONS?.FRIENDLY ?? 1);
-    const foes = owned.filter((t) => !isPc(t));
+    const foes = owned.filter((t) => !isPc(t) && !isShip(t));
+    // The ships go along to open water only: a map with a deck painted on it has its ship.
+    const ship = map?.open ? await _deps.ship({ travelling: battle.travelling }) : null;
+    const look = shipLook(ship?.system?.boatType);
+    const enemy = map?.open ? owned.find((t) => isShip(t) && t.flags?.[MODULE_ID]?.[ENEMY_SHIP]) ?? null : null;
     const pcs = [];
     const present = [];
-    for (const t of [...owned, ...presentTokens(battle, from)].filter(isPc)) {
+    for (const t of [...owned, ...presentTokens(battle, from)].filter((t) => isPc(t) && !isShip(t))) {
       const there = to.tokens.contents.find((o) => o.actorId === t.actorId);
       if (!there) pcs.push(t);
       else if (!present.includes(there.id)) present.push(there.id);
@@ -624,6 +675,8 @@ async function changeBattleMap(battleId, { mapId = null, sceneId = null, variant
       pcSizes: pcs.map((t) => footprint(t.width, t.height)),
       foeSizes: foes.map((t) => footprint(t.width, t.height)),
       distanceRoll: battle.encounter?.distanceRoll,
+      ship: look,
+      enemy: enemy && shipLook(enemy.actor.system.boatType),
     });
     const moved = (token, spot) => token.clone({
       ...canvasSpot(to, spot),
@@ -632,6 +685,8 @@ async function changeBattleMap(battleId, { mapId = null, sceneId = null, variant
       flags: { [MODULE_ID]: { [FLAGS.token]: battle.id } },
     }, { parent: to, discardInvalidEmbedded: true }).toObject();
     const ids = await placeTokens(to, [
+      ...(look ? [shipData(ship, look, spots.ship, { scene: to, battleId: battle.id })] : []),
+      ...(enemy && spots.enemy ? [{ ...moved(enemy, spots.enemy), rotation: 0 }] : []),
       ...pcs.map((t, i) => moved(t, spots.pcs[i])),
       ...foes.map((t, i) => moved(t, spots.foes[i])),
     ], battle.id);
@@ -663,6 +718,54 @@ async function changeBattleMap(battleId, { mapId = null, sceneId = null, variant
     await startReadout(to);
     await to.view();
     return { battle: copy(readBattle(to)), scene: to, map, created };
+  });
+}
+
+/**
+ * The foes come by ship: one of this type alongside the party's, at the distance rolled, and the foes on its deck, the
+ * first of them its captain. While the battle is staged, on open water. Asked again, the new ship takes the old one's place.
+ */
+async function bringEnemyShip(battleId, { boatType } = {}) {
+  if (!gmOnly()) return null;
+  return guarded(async () => {
+    const found = get(battleId);
+    if (!found) { notify("warn", "SDE.encounterMaps.notify.noBattle"); return null; }
+    const { battle, scene } = found;
+    if (battle.status !== BATTLE_STATUS.staged) { notify("warn", "SDE.encounterMaps.notify.notStaged"); return null; }
+    const look = shipLook(boatType);
+    const map = (await _deps.maps()).getEncounterMap(battle.mapId);
+    if (!look || !map?.open) return null;
+    const actor = await _deps.enemyShip(boatType);
+    if (!actor) return null;
+
+    const owned = battleTokens(battle, scene.tokens.contents);
+    const ours = owned.find((t) => isShip(t) && !t.flags?.[MODULE_ID]?.[ENEMY_SHIP]);
+    const foes = owned.filter((t) => !isShip(t) && t.actor?.type !== "Player" && t.disposition !== (CONST.TOKEN_DISPOSITIONS?.FRIENDLY ?? 1));
+    const { sceneX, sceneY, sceneWidth, sceneHeight } = scene.dimensions;
+    const grid = scene.grid?.size ?? GRID_PX;
+    const box = ours
+      ? [ours.x - sceneX, ours.y - sceneY, ours.x - sceneX + ours.width * grid, ours.y - sceneY + ours.height * grid]
+      : await partyAreaOf(scene, map);
+    const at = alongside({ map: { width: sceneWidth, height: sceneHeight }, box, ship: look, distanceRoll: battle.encounter?.distanceRoll, grid });
+
+    const ids = await placeTokens(scene, [shipData(actor, look, at, { scene, battleId: battle.id }, { enemy: true })], battle.id);
+    if (!ids.length) { notify("error", "SDE.encounterMaps.notify.placeFailed", { scene: scene.name }); return null; }
+    // Recorded before anything else is touched: a ship that is not in the record would never be taken down.
+    const next = { ...battle, tokenIds: [...battle.tokenIds, ...ids] };
+    if (!(await writeBattle(scene, next))) { await abandon(scene, { ...battle, tokenIds: ids }); return null; }
+    await removeTokens(scene, owned.filter((t) => isShip(t) && t !== ours).map((t) => t.id));
+
+    const spots = layoutMixed({
+      zone: deckZone(look, at, grid), sizes: foes.map((t) => footprint(t.width, t.height)), grid,
+      bounds: [0, 0, sceneWidth, sceneHeight], from: at.side === "bottom" ? "top" : "bottom",
+    });
+    if (foes.length) {
+      // isUndo: put there, not walked there, and out of the GM's Ctrl+Z.
+      await scene.updateEmbeddedDocuments("Token", foes.map((t, i) => ({ _id: t.id, ...canvasSpot(scene, spots[i]) })), { isUndo: true, animate: false });
+      const crew = foes.map((t) => t.actor?.uuid).filter(Boolean);
+      await scene.tokens.get(ids[0])?.actor?.update({ "system.occupants": crew, "system.roles": crew.slice(0, 1).map((uuid) => ({ uuid, role: "captain" })) });
+    }
+    return { battle: copy(readBattle(scene)), scene };
   });
 }
 
@@ -725,7 +828,8 @@ async function bringBattleTable(battleId) {
     // The combat is passed in: left out, createCombatants uses whichever combat the GM is viewing, which may not be this
     // one. The characters who were on the scene already are in it too, though this battle did not place them.
     const inCombat = new Set(combat.combatants.map((c) => c.tokenId));
-    const missing = [...battleTokens(battle, scene.tokens.contents), ...presentTokens(battle, scene)].filter((t) => !inCombat.has(t.id));
+    const missing = [...battleTokens(battle, scene.tokens.contents), ...presentTokens(battle, scene)]
+      .filter((t) => !inCombat.has(t.id) && !isShip(t));   // a ship acts on its captain's turn, it has none of its own
     if (missing.length) await TokenDocument.implementation.createCombatants(missing, { combat });
     return { battle: copy(battle), scene, combat };
   });
@@ -864,6 +968,13 @@ export const BattleMaps = {
    * changes the look. Same answer as setUp.
    */
   changeMap: (battleId, opts) => serialize(() => changeBattleMap(battleId, opts)),
+
+  /**
+   * Bring the foes by ship, on open water while the battle is staged: a ship of a boat type of PGWR p.118 alongside the
+   * party's, with the foes on its deck. The world gets one actor per type, made the first time.
+   * @returns {Promise<{battle:object, scene:Scene}|null>}
+   */
+  enemyShip: (battleId, opts) => serialize(() => bringEnemyShip(battleId, opts)),
 
   /**
    * Activate the battle's scene for everyone, make its Combat (not started) and put the battle's tokens in it, with the

@@ -24,6 +24,7 @@ import {
   copyAsSaved, encounterSceneName, ensureEncounterScene, findEncounterScene,
 } from "../scripts/encounter/battle-maps/encounter-scene.mjs";
 import { Party } from "../scripts/party/party.mjs";
+import { shipLook } from "../scripts/actors/ship-tokens-core.mjs";
 import { ENCOUNTER_MAPS, getEncounterMap } from "../scripts/encounter/battle-maps/encounter-maps.mjs";
 import { FLAGS, FOLDERS, NIGHT_DARKNESS, SETTINGS } from "../scripts/encounter/battle-maps/constants.mjs";
 
@@ -95,7 +96,13 @@ const ISLES = {
   image: `modules/${MOD}/assets/scenes/encounter/fake-isles.webp`, width: 2200, height: 1600, grid: 100, feetPerSquare: 5,
   party: [500, 600, 800, 1000], foes: [1500, 400, 1900, 1200],
 };
-const MAPS = [GROVE, GROVE_CAMP, LAKE, ISLES];
+// open water (#603): the ships are tokens
+const SEA = {
+  id: "fake-sea", labelKey: "SDE.encounterMaps.map.fake-sea", terrains: ["swamp"], variant: "day", kind: "built", boat: true, open: true,
+  image: `modules/${MOD}/assets/scenes/encounter/fake-sea.webp`, width: 6000, height: 4500, grid: 100, feetPerSquare: 5,
+  party: [2700, 2000, 3300, 2500],
+};
+const MAPS = [GROVE, GROVE_CAMP, LAKE, ISLES, SEA];
 
 /** Just enough of A's library: the same answers, over four fake maps. */
 const FAKE_LIBRARY = {
@@ -764,20 +771,93 @@ test("setUp: the terrain's default map, the party and the monsters on it, a stag
   assert.equal(BattleMaps.get(), null);
 });
 
-test("setUp aboard a ship (#602): the deck by its boat type on the hex's water, its NPC passengers friendly after the party", async () => {
+/** A galleon the party is aboard, on open water: the ship as a token, and a sailor among the crew. */
+async function atSea({ encounter = WOLVES } = {}) {
   const { party } = seedActors(world);
   const sailor = world.addActor({ id: "sailor", type: "NPC", name: "Sailor" });
+  const boat = (id, name, boatType) => world.addActor({
+    id, type: `${MOD}.boat`, name, system: { boatType }, prototypeToken: { name, texture: { src: null } }, async update(u) { this.wrote = u; },
+  });
+  const ship = boat("gull", "Gull", "Galleon");
   _deps.party = async () => [...party, { actor: sailor, source: sourceFor("Sailor"), friendly: true }];
   const asked = [];
-  _deps.maps = async () => ({ ...FAKE_LIBRARY, deckFor: (type) => (type === "Canoe" ? "rowboat" : null), deckMap: (deck, terrain) => { asked.push([deck, terrain]); return LAKE; } });
-  _deps.ship = async () => ({ system: { boatType: "Canoe" } });
-  const { map, scene } = await BattleMaps.setUp({ terrain: "ocean", travelling: true, view: false });
-  assert.deepEqual(asked, [["rowboat", "ocean"]]);
-  assert.equal(map, LAKE, "the canoe's deck, not the ocean's default");
-  const tokens = scene.tokens.contents;
-  assert.equal(tokens.length, party.length + 1);
-  assert.equal(tokens.find((t) => t.actor === sailor).disposition, 1, "the passenger is friendly");
+  _deps.maps = async () => ({ ...FAKE_LIBRARY, shipWater: (deck, terrain) => { asked.push([deck, terrain]); return SEA; } });
+  _deps.ship = async () => ship;
+  _deps.enemyShip = async (type) => boat(`foe-${type}`, `Enemy ${type}`, type);
+  return { ...await BattleMaps.setUp({ encounter, terrain: "ocean", travelling: true, view: false }), ship, sailor, party, asked };
+}
+const boats = (scene) => scene.tokens.contents.filter((t) => t.actor.type === `${MOD}.boat`);
+const wolvesOn = (scene) => scene.tokens.contents.filter((t) => t.actor.id === "wolf");
+/** Is the token's square on the ship's deck rectangle? */
+const onDeck = (t, ship) => {
+  const { deck } = shipLook(ship.actor.system.boatType);
+  const c = (t.x - ship.x) / 100, r = (t.y - ship.y) / 100;
+  return c >= deck[0] && c + 1 <= deck[2] && r >= deck[1] && r + 1 <= deck[3];
+};
+
+test("setUp aboard a ship (#602, #603): open water, the ship a linked token of its real size, everyone aboard on its deck, the foes clear of the hull", async () => {
+  const { map, scene, battle, sailor, asked, party } = await atSea();
+  assert.deepEqual(asked, [["galleon", "ocean"]]);
+  assert.equal(map, SEA);
+  const [ship, ...more] = boats(scene);
+  assert.equal(more.length, 0);
+  assert.deepEqual([ship.width, ship.height, ship.actorLink, ship.texture.src], [22, 7, true, `modules/${MOD}/assets/ships/galleon.webp`]);
+  assert.equal(ship.disposition, 1, "the party's ship is friendly");
+  assert.ok(battle.tokenIds.includes(ship.id), "Return to travel takes it down with the rest");
+  const crew = scene.tokens.contents.filter((t) => t.actor.type === "Player" || t.actor === sailor);
+  assert.equal(crew.length, party.length + 1);
+  for (const t of crew) assert.ok(onDeck(t, ship), `${t.name} is on the deck`);
+  assert.equal(crew.find((t) => t.actor === sailor).disposition, 1, "the passenger is friendly");
+  assert.equal(wolvesOn(scene).length, 4);
+  for (const t of wolvesOn(scene)) assert.ok(t.y >= ship.y + 700 || t.y + 100 <= ship.y, "the foes are off the beam, not under the hull");
   assert.equal(await BattleMaps.setUp({ terrain: "forest", travelling: true, view: false }).then((a) => a.map), GROVE, "on land the ship changes nothing");
+});
+
+test("a ship is never put in the combat", async () => {
+  const { battle, scene } = await atSea();
+  await BattleMaps.enemyShip(battle.id, { boatType: "Longboat" });
+  const ids = new Set(boats(scene).map((t) => t.id));
+  assert.equal(ids.size, 2);
+  await BattleMaps.bringTable(battle.id);
+  const enrolled = world.combatList.flatMap((c) => [...c.combatants].map((x) => x.tokenId));
+  assert.ok(enrolled.length >= 7, "the wolves and the crew are");
+  assert.ok(enrolled.every((id) => !ids.has(id)));
+});
+
+test("enemyShip: it lies alongside, the foes stand on its deck and the first is its captain; another takes its place; all of it comes down", async () => {
+  const { battle, scene } = await atSea();
+  await BattleMaps.enemyShip(battle.id, { boatType: "Longboat" });
+  await BattleMaps.enemyShip(battle.id, { boatType: "Galleon" });
+  const [ours, theirs, ...more] = boats(scene);
+  assert.equal(more.length, 0, "the longboat made way for the galleon");
+  assert.equal(theirs.actorLink, false, "a ship of its own");
+  assert.equal(theirs.disposition, -1);
+  assert.ok(theirs.y >= ours.y + 800 || theirs.y + 800 <= ours.y, "water between the hulls");
+  const { x, y } = world.rel(scene, theirs);
+  assert.ok(x >= 0 && y >= 0 && x + 2200 <= 6000 && y + 700 <= 4500, "on the map");
+  for (const t of wolvesOn(scene)) assert.ok(onDeck(t, theirs), `${t.name} is aboard`);
+  assert.deepEqual(theirs.actor.wrote["system.roles"], [{ uuid: "Actor.wolf", role: "captain" }]);
+  await BattleMaps.returnToTravel(battle.id);
+  assert.equal(scene.tokens.contents.length, 0);
+});
+
+test("enemyShip: only while staged, and only on open water", async () => {
+  const { battle } = await atSea();
+  await BattleMaps.bringTable(battle.id);
+  assert.equal(await BattleMaps.enemyShip(battle.id, { boatType: "Galleon" }), null);
+  await BattleMaps.returnToTravel(battle.id);
+  const land = await BattleMaps.setUp({ encounter: WOLVES, terrain: "forest", view: false });
+  assert.equal(await BattleMaps.enemyShip(land.battle.id, { boatType: "Galleon" }), null);
+});
+
+test("changeMap: the ships stay behind on a map with a deck of its own, and the party's comes back on open water", async () => {
+  const { battle, scene } = await atSea();
+  const lake = await BattleMaps.changeMap(battle.id, { mapId: "fake-lake" });
+  assert.equal(boats(lake.scene).length, 0);
+  assert.equal(scene.tokens.contents.length, 0);
+  const sea = await BattleMaps.changeMap(battle.id, { mapId: "fake-sea" });
+  const [ship] = boats(sea.scene);
+  assert.ok(sea.scene.tokens.contents.filter((t) => t.actor.type === "Player").every((t) => onDeck(t, ship)));
 });
 
 test("setUp: what it hands back is a copy, not the scene's stored flag", async () => {

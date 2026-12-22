@@ -29,6 +29,7 @@ import { MODULE_ID } from "../shared/module-id.mjs";
 import { BoatDataModel } from "./boat-data-model.mjs";
 import { BoatSheet } from "./boat-sheet.mjs";
 import { registerShipCombat } from "./ship-combat.mjs";
+import { registerShipTokens } from "./ship-tokens.mjs";
 import { isActiveGM } from "../shared/gm-relay.mjs";
 import { MountSheet } from "./mount-sheet.mjs";
 import { buildMountNpcModel, registerMountScores } from "./mount-scores.mjs";
@@ -103,6 +104,7 @@ export function registerActorTypes() {
     label: "SDE.sheet.boat",
   });
   registerShipCombat();
+  registerShipTokens();
   // One ship, one actor: a new boat's tokens are linked, so its token, its sheet and the party's aboard link
   // are the same ship (the system's _preCreate unlinks every non-Player first). The tokenLinked mark says it
   // was done, so a boat the GM unlinks later stays unlinked. A copy (Duplicate, an import) starts with no

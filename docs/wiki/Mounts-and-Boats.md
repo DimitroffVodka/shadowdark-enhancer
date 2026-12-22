@@ -187,8 +187,35 @@ fight** card has **Move**: the ship moves near (30 ft), or double near (60 ft)
 with the Fast property, once a round, and only on the captain's turn; Move says
 why when it can't. A ship that moved can't fire its siege weapons that round:
 Fire refuses with the reason until the next round. A ship needs someone on its
-Deck with the Captain role to move. The deck map doesn't scroll when the ship
-moves; Move records the movement and its consequence.
+Deck with the Captain role to move.
+
+### The ship on the map
+
+A ship's token is the ship. Pick a boat type on the sheet and its token takes
+that type's picture, and on a battle map its real size: a rowboat 10 by 4
+squares, a longship 18 by 4, a galleon 22 by 7. The Canoe and Raft use the
+rowboat, the Longboat the longship, and the Sailboat, Sloop and Junk the galleon.
+A picture you chose yourself is left alone. On a hex map a ship is one hex.
+
+**Drag or turn the ship and everyone standing on it goes along**, keeping their
+place on the deck; it costs them no movement. Whoever is in the water, or flying
+above, stays behind. Drag a crew member by themselves to walk the deck.
+With Foundry's own Automatic Token Rotation on, a dragged ship also turns its bow
+the way it sails; turn it back with Shift and the mouse wheel to lie alongside.
+
+In a fight, dragging the ship is its move (PGWR p.118): on the captain's turn, 30
+ft a round (60 ft when Fast), in as many drags as you like, and the siege weapons
+can't fire that round. Turning on the spot is free. Move on the sheet still
+records a move by hand. A player's drag past the limit is refused with the feet
+left; the GM's goes through as placing the ship, with a note. Undoing a move
+gives its feet back.
+
+A water encounter while the party is aboard opens on open water, with the ship
+as a token and the party on its deck. In the encounter panel, **Enemy ship...**
+asks for a boat type and brings that ship alongside, at the distance rolled, with
+the foes on its deck and the first of them its captain. It is there until the
+table is brought, and only on an open water map. The maps with a boat painted on
+them are still in the map picker.
 
 A ship takes part in a fight when it has a token on the combat's scene, or
 someone in its Passengers, or a member of a party aboard it, is in the combat.

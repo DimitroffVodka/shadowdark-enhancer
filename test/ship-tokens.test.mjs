@@ -1,0 +1,220 @@
+/* global CONST, game */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+
+// #603 Phase 3: ships as tokens. The geometry, then the hooks driven as Foundry calls them.
+
+const MOD = "shadowdark-enhancer";
+const BOAT = `${MOD}.boat`;
+const hooks = {};
+const warned = [], told = [], chat = [];
+const merge = (a, b) => { for (const [k, v] of Object.entries(b)) a[k] = v && typeof v === "object" && a[k] ? merge(a[k], v) : v; return a; };
+let ids = 0;
+globalThis.Hooks = { on: (n, f) => { (hooks[n] ??= []).push(f); }, once: (n, f) => { (hooks[`once:${n}`] ??= []).push(f); }, callAll() {} };
+globalThis.foundry = { utils: { escapeHTML: String, randomID: () => String(++ids).padStart(8, "0"), mergeObject: merge } };
+globalThis.CONST = { DEFAULT_TOKEN: "icons/svg/mystery-man.svg" };
+globalThis.CONFIG = { Token: { movement: { defaultAction: "walk" } } };
+globalThis.ChatMessage = { create: async (d) => { chat.push(d.content); }, getSpeaker: () => ({}) };
+globalThis.ui = { notifications: { warn: (t) => warned.push(t), info: (t) => told.push(t) } };
+const GM = { id: "gm", isGM: true }, PLAYER = { id: "ann", isGM: false };
+globalThis.game = { user: GM, users: { activeGM: GM }, scenes: [], actors: [], combat: null, i18n: { format: (k, d) => `${k}|${d?.feet ?? ""}`, localize: (k) => k } };
+
+const core = await import("../scripts/actors/ship-tokens-core.mjs");
+const { registerShipTokens } = await import("../scripts/actors/ship-tokens.mjs");
+registerShipTokens();
+const settle = () => new Promise((r) => setTimeout(r, 5));
+
+const G = 100;
+const ART = core.shipLook("Galleon").src;
+const SHIP = { x: 1000, y: 1000, width: 22, height: 7, rotation: 0, elevation: 0 };
+const man = (c, r, more = {}) => ({ x: 1000 + c * G, y: 1000 + r * G, width: 1, height: 1, rotation: 0, elevation: 0, ...more });
+
+test("every boat type of the book has a picture that ships, and its deck lies inside its hull", () => {
+  for (const type of ["Canoe", "Galleon", "Junk", "Longboat", "Raft", "Rowboat", "Sailboat", "Sloop"]) {
+    const look = core.shipLook(type);
+    assert.ok(existsSync(new URL(`../${look.src.slice(`modules/${MOD}/`.length)}`, import.meta.url)), type);
+    const ship = { x: 0, y: 0, width: look.width, height: look.height, rotation: 0, elevation: 0 };
+    const [c0, r0, c1, r1] = look.deck;
+    for (let c = c0; c < c1; c++) for (let r = r0; r < r1; r++) assert.ok(core.isAboard(ship, look.src, { x: c * G, y: r * G, width: 1, height: 1 }, G), `${type} ${c},${r}`);
+  }
+  assert.equal(core.shipLook("Airship"), null);
+});
+
+test("aboard: on the hull at its elevation, not in the water off the bow, and still so once the ship has turned", () => {
+  const on = (t, ship = SHIP) => core.isAboard(ship, ART, t, G);
+  assert.ok(on(man(10, 3)));
+  assert.ok(on(man(19, 3)), "in the bow");
+  assert.ok(!on(man(20, 0)), "in the water beside the bow, inside the token's box");
+  assert.ok(!on(man(10, 7)), "alongside");
+  assert.ok(!on(man(10, 3, { elevation: 20 })), "flying over it");
+  const turned = { ...SHIP, rotation: 90 };   // bow down: the hull reaches far below the box now, and no longer to its right
+  assert.ok(!on(man(19, 3), turned));
+  assert.ok(on(man(10, 11), turned));
+  assert.ok(core.isAboard(SHIP, "my-own-ship.png", man(20, 0), G), "a GM's own picture counts as its whole box");
+});
+
+test("carried: the place on the deck is kept through a sail and a full circle of turns", () => {
+  assert.deepEqual(core.carried(SHIP, { ...SHIP, x: 1600, y: 700, elevation: 10 }, man(10, 3), G), { x: 2600, y: 1000, elevation: 10 });
+  let at = man(17, 4), ship = SHIP;
+  for (let i = 0; i < 4; i++) {
+    const next = { ...ship, rotation: (ship.rotation + 90) % 360 };
+    at = { ...at, ...core.carried(ship, next, at, G) };
+    assert.ok(core.isAboard(next, ART, at, G), `aboard at ${next.rotation} degrees`);
+    ship = next;
+  }
+  assert.ok(Math.abs(at.x - man(17, 4).x) <= 2 && Math.abs(at.y - man(17, 4).y) <= 2, "back where they stood");
+  const bow = core.carried(SHIP, { ...SHIP, rotation: 90 }, man(20, 3), G);
+  assert.ok(bow.y > 2000 && Math.abs(bow.x - 2050) < 1, "clockwise: whoever stood in the bow is now below");
+});
+
+test("dressing: the picture and size for the type, about the same middle; a GM's own picture and a hex map's one hex are left", () => {
+  const on = { grid: G, battle: true, placeholder: (s) => !s || s.startsWith("icons/svg/") };
+  const plain = { x: 1000, y: 1000, width: 1, height: 1, src: "icons/svg/mystery-man.svg" };
+  assert.deepEqual(core.dressShip(plain, "Galleon", on), { "texture.src": ART, width: 22, height: 7, x: 0, y: 700 });
+  assert.deepEqual(core.dressShip(plain, "Galleon", { ...on, battle: false }), { "texture.src": ART });
+  assert.equal(core.dressShip({ ...plain, src: "my-own-ship.png" }, "Galleon", on), null);
+  assert.equal(core.dressShip(plain, "Airship", on), null);
+  assert.equal(core.dressShip({ ...plain, width: 22, height: 7, src: ART }, "Sloop", on), null, "already right");
+  assert.equal(core.dressShip({ ...plain, width: 22, height: 7, src: ART }, "Rowboat", on).width, 10, "another type, another ship");
+  assert.equal(core.dressShip({ ...plain, width: 12, height: 4, src: ART }, "Galleon", on), null, "a size the GM set stays");
+});
+
+test("a battle map is a few feet to a square; a hex map is not", () => {
+  assert.ok(core.isBattleScale({ distance: 5, units: "ft" }));
+  assert.ok(!core.isBattleScale({ distance: 6, units: "mi" }));
+  assert.ok(!core.isBattleScale({ distance: 5, units: "ft", isHexagonal: true }));
+});
+
+test("the move on the map: near in as many drags as you like; a player is refused, the GM places the ship instead", () => {
+  const base = { why: null, feet: 20, used: 0, limit: 30, isGM: false };
+  assert.deepEqual(core.mapMove(base), { ok: true, moved: 20 });
+  assert.deepEqual(core.mapMove({ ...base, feet: 10, used: 20 }), { ok: true, moved: 30 });
+  assert.deepEqual(core.mapMove({ ...base, used: 20 }), { ok: false, why: "SDE.ship.refuse.tooFar" });
+  assert.deepEqual(core.mapMove({ ...base, used: 20, isGM: true }), { ok: true, placed: true });
+  assert.deepEqual(core.mapMove({ ...base, why: "x" }), { ok: false, why: "x" });
+  assert.deepEqual(core.mapMove({ ...base, feet: 0 }), { ok: true }, "turning costs nothing");
+});
+
+// ─── The hooks ──────────────────────────────────────────────────────────────
+
+/** A scene with a galleon and the tokens given, answering moveTokens as core does. */
+function sea(crew, { boatType = "Galleon" } = {}) {
+  const boat = {
+    type: BOAT, id: "gull", uuid: "Actor.gull", name: "Gull", flags: {},
+    system: { boatType, hp: { value: 20, max: 20 }, sinking: { active: false }, occupants: ["Actor.cap"], roles: [{ uuid: "Actor.cap", role: "captain" }], properties: {} },
+    getFlag(_m, k) { return this.flags[k]; }, async setFlag(_m, k, v) { this.flags[k] = v; }, async unsetFlag(_m, k) { delete this.flags[k]; },
+  };
+  const scene = { id: "s", grid: { size: G, distance: 5, units: "ft", diagonals: 0 }, tokens: [], carries: [], hold: null };
+  const token = (id, source, actor) => {
+    const doc = { id, uuid: `Scene.s.Token.${id}`, name: actor?.name ?? id, parent: scene, actor, movement: null, _source: { texture: { src: null }, ...source }, canUserModify: () => true };
+    scene.tokens.push(doc);
+    return doc;
+  };
+  const ship = token("ship", { ...SHIP, texture: { src: ART } }, boat);
+  for (const f of hooks.deleteToken) f(ship);   // another scene's ship had this id before
+  for (const [id, source] of Object.entries(crew)) token(id, source, { type: "Player" });
+  scene.moveTokens = async (moves, options) => {
+    scene.carries.push({ moves, options });
+    await scene.hold;
+    for (const [id, m] of Object.entries(moves)) Object.assign(scene.tokens.find((t) => t.id === id)._source, { x: m.destination.x, y: m.destination.y });
+  };
+  /** One update of the ship, as core runs it on the client that made it. */
+  scene.move = (changes, { by = game.user, undo = false, options = {} } = {}) => {
+    Object.assign(options, { isUndo: undo });
+    if (hooks.preUpdateToken.some((f) => f(ship, changes, options, by.id) === false)) return false;
+    Object.assign(ship._source, changes);
+    for (const f of hooks.updateToken) f(ship, changes, options, by.id);
+    return true;
+  };
+  return { scene, boat, ship, at: (id) => { const { x, y } = scene.tokens.find((t) => t.id === id)._source; return [x, y]; } };
+}
+
+test("the ship is moved: those aboard go with it in one carry that costs them nothing, the swimmer stays", async () => {
+  game.combat = null;
+  const { scene, at } = sea({ ann: man(10, 3), bob: man(6, 2), swimmer: man(20, 0) });
+  assert.ok(scene.move({ x: 1500, y: 1200 }));
+  await settle();
+  assert.deepEqual([at("ann"), at("bob"), at("swimmer")], [[2500, 1500], [2100, 1400], [3000, 1000]]);
+  assert.equal(scene.carries.length, 1);
+  assert.match(scene.carries[0].moves.ann.id, /^sdeCarry/);
+  assert.equal(scene.carries[0].options.isUndo, true, "out of the undo history");
+});
+
+test("two moves before the first carry has landed still leave everyone in their place", async () => {
+  const { scene, at } = sea({ ann: man(10, 3) });
+  let land; scene.hold = new Promise((r) => { land = r; });
+  scene.move({ x: 4000 });       // further than the ship is long: read from the old spot, ann would be left behind
+  scene.move({ x: 7000 });
+  land(); await settle();
+  assert.deepEqual(at("ann"), [8000, 1300]);
+});
+
+test("those dragged together with the ship are not moved twice", async () => {
+  const { scene, at } = sea({ ann: man(10, 3), bob: man(6, 2) });
+  scene.move({ x: 1500 }, { options: { _movement: { ship: {}, ann: {} } } });
+  await settle();
+  assert.deepEqual([at("ann"), at("bob")], [[2000, 1300], [2100, 1200]]);
+});
+
+test("a player moves the ship: the active GM's client carries, the player's own does not", async () => {
+  const { scene } = sea({ ann: man(10, 3) });
+  game.user = PLAYER;
+  scene.move({ x: 1500 });
+  await settle();
+  assert.equal(scene.carries.length, 0);
+  game.user = GM;
+  scene.move({ x: 1000 }, { by: PLAYER });
+  await settle();
+  assert.equal(scene.carries.length, 1);
+});
+
+test("in a fight: the captain's turn, 30 ft a round, the weapons locked; undo gives the feet back; the GM only places", async () => {
+  const { scene, boat } = sea({});
+  const cap = { actor: { uuid: "Actor.cap" }, actorId: "cap" };
+  game.combat = { id: "c", started: true, round: 1, scene, combatant: cap };
+  game.user = PLAYER;
+  chat.length = warned.length = told.length = 0;
+  assert.ok(scene.move({ x: 1400 }));
+  await settle();
+  assert.deepEqual(boat.flags.shipMoved, { combatId: "c", round: 1, feet: 20 });
+  assert.equal(chat.length, 1);
+  assert.equal(scene.move({ x: 1700 }), false, "35 ft in all");
+  assert.deepEqual(warned, ["SDE.ship.refuse.tooFar|10"]);
+  assert.ok(scene.move({ x: 1600 }));
+  await settle();
+  assert.equal(boat.flags.shipMoved.feet, 30);
+  assert.equal(chat.length, 1, "one line a round");
+  assert.ok(scene.move({ x: 1400 }, { undo: true }));
+  assert.ok(scene.move({ x: 1000 }, { undo: true }));
+  await settle();
+  assert.equal(boat.flags.shipMoved, undefined);
+  game.combat.combatant = { actor: { uuid: "Actor.other" }, actorId: "other" };
+  assert.equal(scene.move({ x: 1100 }), false);
+  assert.equal(scene.move({ rotation: 45 }), false, "nor turned out of turn");
+  game.user = GM;
+  assert.ok(scene.move({ x: 3000 }));
+  await settle();
+  assert.equal(told.length, 1);
+  assert.equal(boat.flags.shipMoved, undefined, "placed, not moved");
+  boat.flags.shipMoved = { combatId: "c", round: 1, feet: 20 };
+  assert.ok(scene.move({ x: 1000 }, { undo: true }));
+  await settle();
+  assert.equal(boat.flags.shipMoved.feet, 20, "undoing the GM's placing leaves the ship's own move spent");
+  game.combat = null;
+});
+
+test("core's turn-to-face reads our pictures as facing right", () => {
+  const { scene, ship } = sea({});
+  scene.move({ x: 2000, rotation: 270 }, { options: { _movement: { ship: { autoRotate: true } } } });   // core's answer for a move to the right
+  assert.equal(ship._source.rotation, 0);
+});
+
+test("picking a type gives the actor its picture, unless the GM chose one", () => {
+  const pick = (actor) => { const changes = { system: { boatType: "Longboat" } }; for (const f of hooks.preUpdateActor) f({ type: BOAT, ...actor }, changes); return changes; };
+  const src = core.shipLook("Longboat").src;
+  const plain = pick({ img: CONST.DEFAULT_TOKEN, prototypeToken: { texture: { src: ART } } });
+  assert.equal(plain.img, src);
+  assert.equal(plain.prototypeToken.texture.src, src);
+  assert.deepEqual(pick({ img: "a.png", prototypeToken: { texture: { src: "b.png" } } }), { system: { boatType: "Longboat" } });
+});

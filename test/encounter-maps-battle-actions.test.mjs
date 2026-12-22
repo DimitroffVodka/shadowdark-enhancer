@@ -103,9 +103,11 @@ test("a card keeps only what its button needs, and an older or creature-less car
 });
 
 test("which controls a battle offers: none yet, staged, live", () => {
-  assert.deepEqual(battleControls(null), { start: true, bring: false, change: false, back: false });
-  assert.deepEqual(battleControls({ status: "staged" }), { start: false, bring: true, change: true, back: true });
-  assert.deepEqual(battleControls({ status: "live" }), { start: false, bring: false, change: false, back: true });
+  assert.deepEqual(battleControls(null), { start: true, bring: false, change: false, ship: false, back: false });
+  assert.deepEqual(battleControls({ status: "staged" }), { start: false, bring: true, change: true, ship: false, back: true });
+  assert.equal(battleControls({ status: "staged", openWater: true }).ship, true, "an enemy ship comes onto open water only");
+  assert.equal(battleControls({ status: "live", openWater: true }).ship, false);
+  assert.deepEqual(battleControls({ status: "live" }), { start: false, bring: false, change: false, ship: false, back: true });
 });
 
 const row = (name, state, pct = 0, loaded = 0, total = 0) => ({ userId: name, name, state, loaded, total, pct });
