@@ -201,8 +201,8 @@ A picture you chose yourself is left alone. On a hex map a ship is one hex.
 **Drag or turn the ship and everyone standing on it goes along**, keeping their
 place on the deck; it costs them no movement. Whoever is in the water, or flying
 above, stays behind. Drag a crew member by themselves to walk the deck.
-With Foundry's own Automatic Token Rotation on, a dragged ship also turns its bow
-the way it sails; turn it back with Shift and the mouse wheel to lie alongside.
+A ship keeps its heading as it sails, whatever Foundry's Automatic Token Rotation
+says. To turn it, select it and use Shift and the mouse wheel.
 
 In a fight, dragging the ship is its move (PGWR p.118): on the captain's turn, 30
 ft a round (60 ft when Fast), in as many drags as you like, and the siege weapons

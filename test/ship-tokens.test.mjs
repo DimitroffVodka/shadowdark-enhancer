@@ -204,10 +204,63 @@ test("in a fight: the captain's turn, 30 ft a round, the weapons locked; undo gi
   game.combat = null;
 });
 
-test("core's turn-to-face reads our pictures as facing right", () => {
-  const { scene, ship } = sea({});
-  scene.move({ x: 2000, rotation: 270 }, { options: { _movement: { ship: { autoRotate: true } } } });   // core's answer for a move to the right
-  assert.equal(ship._source.rotation, 0);
+test("a ship keeps its heading as it sails: core's turn-to-face is off for it, on any map, and left on for creatures and a GM's own picture on a hex map", () => {
+  const { scene, ship } = sea({ ann: man(10, 3) });
+  const turns = (doc) => { const movement = { autoRotate: true }; for (const f of hooks.preMoveToken) f(doc, movement); return movement.autoRotate; };
+  assert.equal(turns(ship), false);
+  assert.equal(turns(scene.tokens[1]), true);
+  scene.grid = { size: G, distance: 6, units: "mi", isHexagonal: true };
+  assert.equal(turns(ship), false);
+  ship._source.texture.src = "my-own-ship.png";
+  assert.equal(turns(ship), true);
+});
+
+/** A drawn token: animate() is kept, and frame() plays one tick of it. */
+function drawn(doc) {
+  const o = doc.object = {
+    animationName: "a", movementAnimationName: "m", animationContexts: new Map(), rides: [], stopped: 0,
+    animate(to, options) { return new Promise((done) => { this.rides.push({ to, options, done }); }); },
+    stopAnimation() { this.stopped++; },
+    frame() { const at = {}; this.rides.at(-1).options.ontick(0, null, at); return [at.x, at.y]; },
+  };
+  return o;
+}
+
+test("while the ship glides those aboard are drawn in their place on the deck, on its clock, and the carry landing doesn't hurry them", async () => {
+  const { scene, ship, at } = sea({ ann: man(10, 3) });
+  const ann = scene.tokens[1], o = drawn(ann), hull = drawn(ship);
+  const leg = { duration: 600, time: 100, chain: [{ options: { duration: 400 } }] };
+  hull.animationContexts.set("m", leg);
+  Object.assign(ship, SHIP);
+  scene.move({ x: 2000, rotation: 90 });
+  assert.equal(o.rides[0].options.duration, 900, "both legs, less what has gone by");
+  ship.x = 1500;
+  assert.deepEqual(o.frame(), [2500, 1300]);
+  Object.assign(ship, { x: 2000, rotation: 90 });
+  assert.deepEqual(o.frame().map(Math.round), [3050, 1250]);
+  await settle();
+  assert.deepEqual(at("ann"), [3050, 1250], "saved where she was drawn");
+  assert.equal(scene.carries[0].options.animate, false);
+  for (const f of hooks.updateToken) f(ann, { x: 3050 }, scene.carries[0].options, "gm");
+  assert.equal(o.rides.length, 2, "core put her there at once; she is drawn on the deck again");
+  hull.animationContexts.set("m", { duration: 400, time: 0, chain: [] });
+  o.frame(); o.frame();
+  await settle();
+  assert.equal(o.rides.length, 3, "the next leg: behind the ship again, once");
+  for (const f of hooks.updateToken) f(ann, { x: 100 }, {}, "gm");
+  for (const f of hooks.updateToken) f(ann, { name: "Ann" }, {}, "gm");
+  assert.equal(o.rides.length, 3, "dragged off the deck meanwhile: no longer aboard");
+  assert.equal(o.stopped, 0);
+});
+
+test("a carry that is refused leaves them drawn where they really are", async () => {
+  const { scene, ship, at } = sea({ ann: man(10, 3) });
+  const o = drawn(scene.tokens[1]);
+  drawn(ship);
+  scene.moveTokens = async () => {};
+  scene.move({ x: 2000 });
+  await settle();
+  assert.deepEqual([at("ann"), o.stopped], [[2000, 1300], 1]);
 });
 
 test("picking a type gives the actor its picture, unless the GM chose one", () => {

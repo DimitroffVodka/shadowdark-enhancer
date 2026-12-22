@@ -1,7 +1,7 @@
 # Shadowdark Enhancer — File Inventory
 
 <!-- inventory:stats:start -->
-2305 tracked files · ~288,100 lines of code/markup across scripts+templates+styles+test.
+2305 tracked files · ~288,200 lines of code/markup across scripts+templates+styles+test.
 `v0.26.0` in both `module.json` and `package.json`.
 <!-- inventory:stats:end -->
 **Layout reflects the 2026-07-21 feature-folder reorganization (v0.11.0 cycle).**
@@ -512,8 +512,8 @@
 | `vehicle-sheet.mjs` | 379 | Shared party-like container base (ApplicationV2). |
 | `vehicle-rolls.mjs` | 81 | Shared helper-roll button handlers. |
 | `mount-load.mjs` | 50 | Shared mount load rule: 5 x STR modifier gear slots plus Sturdy/Wagon, riders at a flat 10 slots each, and a party-stash reservation. |
-| `ship-tokens-core.mjs` | 139 | Ships as tokens, the pure half (#603): each boat type's picture, size and deck, who stands on a turned hull, where they go when it moves, and the round's move on the map. |
-| `ship-tokens.mjs` | 179 | Ships as tokens on the map (#603): picture and size by boat type, dragging or turning a ship carries everyone aboard, and in a fight the drag is the ship's move. |
+| `ship-tokens-core.mjs` | 145 | Ships as tokens, the pure half (#603): each boat type's picture, size and deck, who stands on a turned hull, where they go when it moves, and the round's move on the map. |
+| `ship-tokens.mjs` | 237 | Ships as tokens on the map (#603): picture and size by boat type, dragging or turning a ship carries everyone aboard, and in a fight the drag is the ship's move. |
 
 ### 3.14 `scripts/char-builder/` — guided character creation
 

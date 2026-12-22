@@ -10,6 +10,9 @@
  * of those aboard. With no GM connected the mover's client carries those it may move. The carry is one update of
  * them all, marked as a mount's carry is (mounted-core): it charges no movement, is locked by no turn, marches no
  * party, ends no riding pair and stays out of the undo history, so Ctrl+Z on the ship brings everyone back with it.
+ *
+ * A ship keeps its heading as it sails; it is turned by hand. Every client draws those aboard in their place on the
+ * deck at each frame of the ship's glide, from the ship's own update: the carry lands later and only saves it.
  */
 
 import { MODULE_ID } from "../shared/module-id.mjs";
@@ -18,7 +21,7 @@ import { _isPlaceholderArt } from "../shared/art-utils.mjs";
 import { carryMovementId } from "../mounted/mounted-core.mjs";
 import { segmentFeet } from "../crawl-strip/movement-calc.mjs";
 import { shipMapMove, recordMapMove } from "./ship-combat.mjs";
-import { carried, dressShip, hullOutline, isAboard, isBattleScale, isShipArt, shipLook, shipMovedBetween } from "./ship-tokens-core.mjs";
+import { carried, dressShip, hullOutline, isAboard, isBattleScale, isShipArt, onDeck, shipLook, shipMovedBetween } from "./ship-tokens-core.mjs";
 
 const BOAT = `${MODULE_ID}.boat`;
 /** Our own writes of a ship's picture and size: not a move, and nobody is carried. */
@@ -66,18 +69,14 @@ function onPreCreateToken(doc) {
 
 /** Where each ship was after its last update this client saw: two quick turns can both leave before either is saved. */
 const poses = new Map();
-/** Where a carry still under way is putting a token: the next one starts from there. */
-const bound = new Map();
+/** Those a ship is taking along, by token uuid, until it has arrived and that is saved: {ship, from, start, goal}. The next move starts from the goal. */
+const riding = new Map();
 /** Feet this client's ship moves count for in the fight, until they are saved. */
 const counting = new Map();
 
 function onPreUpdateToken(doc, changes, options) {
   if (!isShip(doc) || options[MODULE_ID]?.shipDress || !isBattleScale(doc.parent?.grid)) return;
   const moves = "x" in changes || "y" in changes;
-  // Core's "rotate in movement direction" reads a picture as facing down; ours face right.
-  if (options._movement?.[doc.id]?.autoRotate && "rotation" in changes && isShipArt(doc._source.texture?.src)) {
-    changes.rotation = (changes.rotation + 90) % 360;
-  }
   if (!moves && !("rotation" in changes)) return;
   const from = poseOf(doc);
   const feet = moves ? segmentFeet({
@@ -95,8 +94,13 @@ function onPreUpdateToken(doc, changes, options) {
   options[MODULE_ID] = { ...options[MODULE_ID], shipFrom: { ...options[MODULE_ID]?.shipFrom, [doc.id]: from } };
 }
 
+/** Core's Automatic Token Rotation would swing the ship about with everyone on it at each drag, and reads our pictures as facing down. */
+function onPreMoveToken(doc, movement) {
+  if (isShip(doc) && (isBattleScale(doc.parent?.grid) || isShipArt(doc._source.texture?.src))) movement.autoRotate = false;
+}
+
 function onUpdateToken(doc, changes, options, userId) {
-  if (!isShip(doc)) return;
+  if (!isShip(doc)) return passengerUpdated(doc, changes, options);
   const from = poses.get(doc.uuid) ?? options[MODULE_ID]?.shipFrom?.[doc.id];
   const to = poseOf(doc);
   poses.set(doc.uuid, to);
@@ -106,32 +110,85 @@ function onUpdateToken(doc, changes, options, userId) {
     recordMapMove(doc.actor, feet).catch((err) => console.error(`${MODULE_ID} | ship move`, err));
   }
   if (!from || options[MODULE_ID]?.shipDress || !shipMovedBetween(from, to) || !isBattleScale(doc.parent?.grid)) return;
-  if (!(game.users.activeGM ? isActiveGM() : userId === game.user.id)) return;
   // Those dragged together with the ship go where they were dragged.
-  carry(doc, from, to, new Set(Object.keys(options._movement ?? {}))).catch((err) => console.error(`${MODULE_ID} | carrying a ship's crew`, err));
+  const rides = board(doc, from, to, { dragged: new Set(Object.keys(options._movement ?? {})), carrier: game.users.activeGM ?? game.users.get(userId) });
+  if (!rides.length) return;
+  for (const [t, ride] of rides) if (t.object) drawRide(t, ride);
+  if (game.users.activeGM ? isActiveGM() : userId === game.user.id) {
+    carry(doc, rides).catch((err) => console.error(`${MODULE_ID} | carrying a ship's crew`, err));
+  } else setTimeout(() => { for (const [t, ride] of rides) giveUp(t, ride); }, 5000);
 }
 
-/** Everyone standing on the ship goes along with it, in one update. */
-async function carry(ship, from, to, dragged) {
-  const scene = ship.parent, grid = gridOf(ship), src = ship._source.texture?.src;
-  const action = ship.movement?.passed?.waypoints?.at(-1)?.action;
-  const moves = {}, mine = new Map();
-  for (const t of scene.tokens) {
-    if (t === ship || dragged.has(t.id) || isShip(t) || (t._source.level ?? null) !== (ship._source.level ?? null) || !t.canUserModify(game.user, "update")) continue;
-    const at = { ...poseOf(t), ...bound.get(t.uuid) };
-    if (!isAboard(from, src, at, grid)) continue;
-    const goal = carried(from, to, at, grid);
-    bound.set(t.uuid, goal);
-    mine.set(t.uuid, goal);
-    // A ship that only turned, or was teleported or undone, has no walk for them to share.
-    moves[t.id] = { destination: { ...goal, action: action ?? CONFIG.Token.movement.defaultAction }, id: carryMovementId(foundry.utils.randomID(8)) };
+/** Everyone standing on the ship whom the client that saves the carry may move: every client finds the same ones. */
+function board(ship, from, to, { dragged, carrier }) {
+  const grid = gridOf(ship), src = ship._source.texture?.src, rides = [];
+  for (const t of ship.parent.tokens) {
+    if (t === ship || dragged.has(t.id) || isShip(t) || (t._source.level ?? null) !== (ship._source.level ?? null) || !t.canUserModify(carrier, "update")) continue;
+    const start = { ...poseOf(t), ...riding.get(t.uuid)?.goal };
+    if (!isAboard(from, src, start, grid)) continue;
+    const ride = { ship, from, start, goal: carried(from, to, start, grid) };
+    riding.set(t.uuid, ride);
+    rides.push([t, ride]);
   }
-  if (!mine.size) return;
+  return rides;
+}
+
+/** Save where they all end up, in one update. */
+async function carry(ship, rides) {
+  const action = ship.movement?.passed?.waypoints?.at(-1)?.action ?? CONFIG.Token.movement.defaultAction;
+  const moves = Object.fromEntries(rides.map(([t, { goal }]) => [t.id, { destination: { ...goal, action }, id: carryMovementId(foundry.utils.randomID(8)) }]));
   try {
-    await scene.moveTokens(moves, { isUndo: true, [MODULE_ID]: { partyFollow: true } });
+    // Not animated by core: they would set off after the ship, each on a straight line of their own.
+    await ship.parent.moveTokens(moves, { isUndo: true, animate: false, [MODULE_ID]: { partyFollow: true, shipCarry: true } });
   } finally {
-    for (const [uuid, goal] of mine) if (bound.get(uuid) === goal) bound.delete(uuid);
+    for (const [t, ride] of rides) giveUp(t, ride);
   }
+}
+
+const isSaved = (doc, { goal }) => doc._source.x === goal.x && doc._source.y === goal.y;
+
+/** The carry is over: if it didn't save this one there, they are drawn where they really are. */
+function giveUp(doc, ride) {
+  if (riding.get(doc.uuid) !== ride || (isSaved(doc, ride) && shipGlide(ride.ship) > 0)) return;
+  riding.delete(doc.uuid);
+  if (!isSaved(doc, ride)) doc.object?.stopAnimation();
+}
+
+/** How long the ship's glide or turn on this client still takes, in ms; 0 at rest. */
+function shipGlide(ship) {
+  const token = ship.object;
+  if (!token) return 0;
+  return Math.max(0, ...[token.animationName, token.movementAnimationName].map((name) => {
+    const context = token.animationContexts.get(name);
+    return context ? context.chain.reduce((ms, link) => ms + link.options.duration, context.duration - context.time) : 0;
+  }));
+}
+
+/** Draw a passenger in their place on the deck at every frame until the ship is there. */
+function drawRide(doc, ride) {
+  const { ship, from, start, goal } = ride, grid = gridOf(ship);
+  const leg = () => ship.object?.animationContexts.get(ship.object.movementAnimationName), first = leg();
+  let again = false;
+  doc.object.animate({ x: goal.x, y: goal.y, elevation: goal.elevation }, {
+    name: doc.object.movementAnimationName, duration: shipGlide(ship),
+    // The ship's document holds its place in the glide; its animation began first, so it is this frame's.
+    ontick: (_ms, _animation, drawn) => {
+      Object.assign(drawn, onDeck(from, ship, start, grid));
+      // Each leg of its path is an animation of its own, begun after ours: get behind it again, or trail it by a frame.
+      if (again || !leg() || leg() === first) return;
+      again = true;
+      queueMicrotask(() => { if (riding.get(doc.uuid) === ride && doc.object) drawRide(doc, ride); });
+    },
+  }).then(() => { if (riding.get(doc.uuid) === ride && isSaved(doc, ride) && !shipGlide(ship)) riding.delete(doc.uuid); });
+}
+
+/** A passenger's own update while the ship is under way: core has just put them where they are saved. */
+function passengerUpdated(doc, changes, options) {
+  const ride = riding.get(doc.uuid);
+  if (!ride) return;
+  // Moved by someone else: that is where they are.
+  if (!options[MODULE_ID]?.shipCarry && ("x" in changes || "y" in changes)) riding.delete(doc.uuid);
+  else if (doc.object) drawRide(doc, ride);
 }
 
 // ─── The canvas ─────────────────────────────────────────────────────────────
@@ -160,9 +217,10 @@ export function registerShipTokens() {
     dressPlaced(actor).catch((err) => console.error(`${MODULE_ID} | ship tokens`, err));
   });
   Hooks.on("preCreateToken", onPreCreateToken);
+  Hooks.on("preMoveToken", onPreMoveToken);
   Hooks.on("preUpdateToken", onPreUpdateToken);
   Hooks.on("updateToken", onUpdateToken);
-  Hooks.on("deleteToken", (doc) => { poses.delete(doc.uuid); });
+  Hooks.on("deleteToken", (doc) => { poses.delete(doc.uuid); riding.delete(doc.uuid); });
   Hooks.on("refreshToken", onRefreshToken);
   // Boats made before ships had pictures: once, by the active GM, and only where nobody chose a picture.
   Hooks.once("ready", () => {

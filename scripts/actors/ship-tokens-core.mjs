@@ -71,15 +71,21 @@ export function isAboard(ship, src, token, grid) {
   return inside;
 }
 
-/** Where a token standing on a ship goes when the ship goes from one place and heading to another: its place on the deck stays. */
-export function carried(from, to, token, grid) {
+/** Where a token standing on a ship is while the ship is on its way from one place and heading to another: its place on the deck stays. */
+export function onDeck(from, to, token, grid) {
   const a = middle(from, grid), b = middle(to, grid), c = middle(token, grid);
   const p = turn(c.x - a.x, c.y - a.y, (to.rotation ?? 0) - (from.rotation ?? 0));
   return {
-    x: Math.round(b.x + p.x - (token.width * grid) / 2),
-    y: Math.round(b.y + p.y - (token.height * grid) / 2),
+    x: b.x + p.x - (token.width * grid) / 2,
+    y: b.y + p.y - (token.height * grid) / 2,
     elevation: (token.elevation ?? 0) + (to.elevation ?? 0) - (from.elevation ?? 0),
   };
+}
+
+/** Where they are once it has arrived, in the whole pixels a token is saved at. */
+export function carried(from, to, token, grid) {
+  const at = onDeck(from, to, token, grid);
+  return { ...at, x: Math.round(at.x), y: Math.round(at.y) };
 }
 
 /** Did the ship go anywhere, or turn, between two places? */
