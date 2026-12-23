@@ -12,7 +12,12 @@ const warned = [], told = [], chat = [];
 const merge = (a, b) => { for (const [k, v] of Object.entries(b)) a[k] = v && typeof v === "object" && a[k] ? merge(a[k], v) : v; return a; };
 let ids = 0;
 globalThis.Hooks = { on: (n, f) => { (hooks[n] ??= []).push(f); }, once: (n, f) => { (hooks[`once:${n}`] ??= []).push(f); }, callAll() {} };
-globalThis.foundry = { utils: { escapeHTML: String, randomID: () => String(++ids).padStart(8, "0"), mergeObject: merge } };
+class Sheet {}
+globalThis.foundry = {
+  utils: { escapeHTML: String, randomID: () => String(++ids).padStart(8, "0"), mergeObject: merge },
+  canvas: { placeables: { tokens: { TokenRuler: class {} } } },
+  applications: { api: { HandlebarsApplicationMixin: (Base) => Base, ApplicationV2: Sheet, DialogV2: Sheet }, sheets: { ActorSheetV2: Sheet }, ux: {} },
+};
 globalThis.CONST = { DEFAULT_TOKEN: "icons/svg/mystery-man.svg" };
 globalThis.CONFIG = { Token: { movement: { defaultAction: "walk" } } };
 globalThis.ChatMessage = { create: async (d) => { chat.push(d.content); }, getSpeaker: () => ({}) };
@@ -22,6 +27,8 @@ globalThis.game = { user: GM, users: { activeGM: GM }, scenes: [], actors: [], c
 
 const core = await import("../scripts/actors/ship-tokens-core.mjs");
 const { registerShipTokens } = await import("../scripts/actors/ship-tokens.mjs");
+const { MovementTracker } = await import("../scripts/crawl-strip/movement-tracker.mjs");
+const { BoatSheet } = await import("../scripts/actors/boat-sheet.mjs");
 registerShipTokens();
 const settle = () => new Promise((r) => setTimeout(r, 5));
 
@@ -112,11 +119,15 @@ function sea(crew, { boatType = "Galleon" } = {}) {
     return doc;
   };
   const ship = token("ship", { ...SHIP, texture: { src: ART } }, boat);
-  for (const f of hooks.deleteToken) f(ship);   // another scene's ship had this id before
   for (const [id, source] of Object.entries(crew)) token(id, source, { type: "Player" });
+  for (const t of scene.tokens) for (const f of hooks.deleteToken) f(t);   // another scene's tokens had these ids before
   scene.updateEmbeddedDocuments = async (_type, updates, options) => {
     assert.equal(options.isUndo, true, "Ctrl+Z is for the ship's move");
-    for (const u of updates) merge(scene.tokens.find((t) => t.id === u._id).flags[MOD].turnStart, u[`flags.${MOD}.turnStart`]);
+    if (scene.refuse) { scene.refuse = false; throw new Error("refused"); }
+    for (const { _id, ...u } of updates) for (const [path, v] of Object.entries(u)) {
+      const flags = (((scene.tokens.find((t) => t.id === _id).flags ??= {})[MOD]) ??= {}), key = path.split(".").at(-1);
+      flags[key] = v && typeof v === "object" ? { ...flags[key], ...v } : v;
+    }
   };
   scene.tokens.get = (id) => scene.tokens.find((t) => t.id === id);
   scene.moveTokens = async (moves, options) => {
@@ -125,12 +136,26 @@ function sea(crew, { boatType = "Galleon" } = {}) {
     for (const [id, m] of Object.entries(moves)) Object.assign(scene.tokens.find((t) => t.id === id)._source, { x: m.destination.x, y: m.destination.y });
   };
   /** One update of the ship, as core runs it on the client that made it. */
-  scene.move = (changes, { by = game.user, undo = false, options = {} } = {}) => {
+  scene.move = (changes, { by = game.user, undo = false, options = {}, ship: moved = ship } = {}) => {
+    const ship = moved;
     Object.assign(options, { isUndo: undo });
     if (hooks.preUpdateToken.some((f) => f(ship, changes, options, by.id) === false)) return false;
     Object.assign(ship._source, changes);
     for (const f of hooks.updateToken) f(ship, changes, options, by.id);
     return true;
+  };
+  /** Someone walks on their own feet. */
+  scene.walk = (id, to, options = {}) => {
+    const doc = scene.tokens.get(id), { x, y, elevation } = doc._source;
+    doc.movement = { origin: { x, y, elevation } };
+    Object.assign(doc._source, to);
+    for (const f of hooks.updateToken) f(doc, to, options, game.user.id);
+  };
+  /** Another galleon, under the first. */
+  scene.second = (source) => {
+    const doc = token("foe", { ...SHIP, sort: -1, texture: { src: ART }, ...source }, { ...boat, uuid: "Actor.foe", flags: {} });
+    for (const f of hooks.deleteToken) f(doc);
+    return doc;
   };
   return { scene, boat, ship, at: (id) => { const { x, y } = scene.tokens.find((t) => t.id === id)._source; return [x, y]; } };
 }
@@ -351,4 +376,173 @@ test("picking a type gives the actor its picture, unless the GM chose one", () =
   assert.equal(plain.img, src);
   assert.equal(plain.prototypeToken.texture.src, src);
   assert.deepEqual(pick({ img: "a.png", prototypeToken: { texture: { src: "b.png" } } }), { system: { boatType: "Longboat" } });
+});
+
+// ─── Two ships over each other ──────────────────────────────────────────────
+
+/** A client that has just loaded: nothing remembered but what is saved. */
+const reload = (scene) => { for (const t of scene.tokens) for (const f of hooks.deleteToken) f(t); };
+
+test("a ship sailed over another's crew leaves them on their own ship, and each takes only its own along", async () => {
+  game.combat = null;
+  for (const fresh of [false, true]) for (const first of ["ship", "foe"]) {
+    const { scene, ship, at } = sea({ ann: man(10, 3), orc: man(10, 13) });
+    const foe = scene.second({ y: 2000 });
+    scene.move({ y: 1800 }, { ship });          // ann's ship, down over the orc's
+    await settle();
+    assert.deepEqual([at("ann"), at("orc")], [[2000, 2100], [2000, 2300]], "the orc stays put");
+    if (fresh) reload(scene);
+    if (first === "ship") scene.move({ y: 1000 }, { ship }); else scene.move({ y: 2800 }, { ship: foe });
+    await settle();
+    assert.deepEqual([at("ann"), at("orc")], first === "ship" ? [[2000, 1300], [2000, 2300]] : [[2000, 2100], [2000, 3100]], `${first} leaves, reloaded: ${fresh}`);
+  }
+});
+
+test("quick moves over and off again, before anything is saved, take nobody else along", async () => {
+  const { scene, ship, at } = sea({ ann: man(10, 3), orc: man(10, 13) });
+  scene.second({ y: 2000 });
+  let land; scene.hold = new Promise((r) => { land = r; });
+  scene.move({ y: 1800 }, { ship });
+  scene.move({ y: 1000 }, { ship });
+  land(); await settle();
+  assert.deepEqual([at("ann"), at("orc")], [[2000, 1300], [2000, 2300]]);
+});
+
+test("boarding: whoever steps across to where only the other ship is goes with that one from then on", async () => {
+  const { scene, ship, at } = sea({ ann: man(10, 3) });
+  const foe = scene.second({ y: 1400 });         // rows 4 to 7 are on both
+  scene.walk("ann", { y: 1500 });
+  await settle();
+  scene.move({ x: 1100 }, { ship: foe });
+  await settle();
+  assert.deepEqual(at("ann"), [2000, 1500], "in the overlap she is still on her own ship");
+  scene.walk("ann", { y: 1800 });
+  scene.walk("ann", { y: 1500 });
+  await settle();
+  reload(scene);
+  scene.move({ x: 1500 }, { ship });
+  await settle();
+  assert.deepEqual(at("ann"), [2000, 1500], "she has come from the other ship");
+  scene.move({ x: 1200 }, { ship: foe });
+  await settle();
+  assert.deepEqual(at("ann"), [2100, 1500]);
+});
+
+test("nobody saved as anyone's: the top ship has them, unless their token was placed for the other", async () => {
+  const { scene, ship, at } = sea({ ann: man(10, 5), bob: { ...man(9, 5) } });
+  scene.second({ y: 1400 });
+  scene.tokens.get("bob").flags = { [MOD]: { onShip: "foe" } };
+  scene.move({ x: 1500 }, { ship });
+  await settle();
+  assert.deepEqual([at("ann"), at("bob")], [[2500, 1500], [1900, 1500]]);
+});
+
+test("two ships dragged at once, one onto the other, keep their own crews", async () => {
+  const { scene, ship, at } = sea({ ann: man(10, 3), orc: man(10, 13) });
+  const foe = scene.second({ y: 2000 }), options = { _movement: { ship: {}, foe: {} } };
+  const moves = [[ship, { y: 2000 }], [foe, { y: 1800 }]];
+  for (const [doc, to] of moves) for (const f of hooks.preUpdateToken) f(doc, to, options, "gm");
+  for (const [doc, to] of moves) Object.assign(doc._source, to);
+  for (const [doc, to] of moves) for (const f of hooks.updateToken) f(doc, to, options, "gm");
+  await settle();
+  assert.deepEqual([at("ann"), at("orc")], [[2000, 2300], [2000, 2100]]);
+  scene.move({ y: 1000 }, { ship });
+  await settle();
+  assert.deepEqual([at("ann"), at("orc")], [[2000, 1300], [2000, 2100]]);
+});
+
+/** Turn start as the tracker saves it, and its real Rollback Movement. */
+const startTurn = async (doc) => {
+  doc.update = async (changes, options) => {
+    const { x, y, elevation } = doc._source, moved = {};
+    doc.movement = { origin: { x, y, elevation } };
+    for (const [k, v] of Object.entries(changes)) {
+      if (k.startsWith("flags.")) ((doc.flags ??= {})[MOD] ??= {})[k.split(".").at(-1)] = v;
+      else doc._source[k] = moved[k] = v;
+    }
+    for (const f of hooks.updateToken) f(doc, moved, options, game.user.id);
+  };
+  doc.getFlag = (_m, k) => doc.flags?.[MOD]?.[k];
+  doc.clearMovementHistory = async () => {};
+  doc.actor = null;      // no speed to refund here
+  globalThis.canvas = { scene: doc.parent, tokens: { get: () => null } };
+  game.scenes = [doc.parent];
+  game.settings = { get: () => 30 };
+  await MovementTracker.resetToken(doc);
+};
+
+test("Rollback Movement and Ctrl+Z put someone back on the ship they were on, not the one they stepped to", async () => {
+  for (const back of ["rollback", "undo", "walk"]) {
+    const { scene, ship, at } = sea({ ann: man(10, 5) });
+    scene.second({ y: 1400 });
+    const ann = scene.tokens.get("ann");
+    await startTurn(ann);
+    scene.walk("ann", { y: 1800 });
+    if (back === "rollback") {
+      scene.walk("ann", { y: 1600 });              // already back in the overlap, as the other ship's
+      await MovementTracker.rollback("ann");
+    } else scene.walk("ann", { y: 1500 }, back === "undo" ? { isUndo: true } : {});
+    await settle();
+    assert.deepEqual(at("ann"), [2000, 1500]);
+    reload(scene);
+    scene.move({ x: 1500 }, { ship });
+    await settle();
+    assert.deepEqual(at("ann"), [back === "walk" ? 2000 : 2500, 1500], back);
+  }
+});
+
+test("whose ship someone is on is saved again when a save was refused", async () => {
+  const { scene, ship, at } = sea({ ann: man(10, 3), orc: man(10, 13) });
+  scene.second({ y: 2000 });
+  scene.refuse = true;
+  const logged = console.error; console.error = () => {};
+  scene.move({ y: 1800 }, { ship });
+  await settle();
+  console.error = logged;
+  assert.equal(scene.refuse, false, "the first save was refused");
+  scene.move({ x: 1100 }, { ship });
+  await settle();
+  reload(scene);
+  scene.move({ y: 1000 }, { ship });
+  await settle();
+  assert.deepEqual([at("ann"), at("orc")], [[2100, 1300], [2000, 2300]]);
+});
+
+test("off the ship, the mark goes: from the water into the overlap is the top ship's", async () => {
+  const { scene, ship, at } = sea({ ann: man(10, 9) });
+  scene.second({ y: 1400 });                       // she is on this one, the lower
+  scene.walk("ann", { y: 1500 });
+  await settle();
+  assert.equal(scene.tokens.get("ann").flags[MOD].onShip, "foe");
+  scene.walk("ann", { y: 1200 });                  // on the first ship alone
+  scene.walk("ann", { y: 500 });                   // in the water
+  await settle();
+  assert.equal(scene.tokens.get("ann").flags[MOD].onShip, null);
+  scene.walk("ann", { y: 1500 });
+  scene.move({ x: 1500 }, { ship });
+  await settle();
+  assert.deepEqual(at("ann"), [2500, 1500]);
+});
+
+test("Place Tokens marks those it sets down as that ship's", async () => {
+  const { scene, ship, boat } = sea({});
+  const created = [];
+  scene.createEmbeddedDocuments = async (_type, data) => { created.push(...data); };
+  globalThis.canvas = { scene };
+  globalThis.fromUuid = async () => ({ name: "Cap", getTokenDocument: async (data) => ({ toObject: () => ({ ...data }) }) });
+  const sheet = Object.assign(Object.create(BoatSheet.prototype), { document: { ...boat, getActiveTokens: () => [{ x: ship._source.x, y: ship._source.y, document: { ...ship._source, id: ship.id, parent: scene } }] } });
+  await sheet._onPlaceTokens();
+  assert.equal(created.length, 1);
+  assert.equal(created[0].flags[MOD].onShip, ship.id);
+});
+
+test("a turn that started on the other ship, where they overlap, doesn't sail off with this one", async () => {
+  const { scene, ship } = sea({ ann: man(10, 2), bob: man(9, 2) });
+  scene.second({ y: 1400 });
+  const start = { x: 2000, y: 1500, elevation: 0 };
+  scene.tokens.get("ann").flags = { [MOD]: { turnStart: { ...start, onShip: "foe" } } };
+  scene.tokens.get("bob").flags = { [MOD]: { turnStart: { ...start, onShip: "ship" } } };
+  scene.move({ x: 1500 }, { ship });
+  await settle();
+  assert.deepEqual(["ann", "bob"].map((id) => scene.tokens.get(id).flags[MOD].turnStart.x), [2000, 2500]);
 });

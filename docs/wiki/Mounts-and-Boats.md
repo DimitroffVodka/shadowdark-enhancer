@@ -201,6 +201,8 @@ A picture you chose yourself is left alone. On a hex map a ship is one hex.
 **Drag or turn the ship and everyone standing on it goes along**, keeping their
 place on the deck; it costs them no movement. Whoever is in the water, or flying
 above, stays behind. Drag a crew member by themselves to walk the deck.
+Where two ships overlap, each keeps its own crew: someone changes ships by stepping
+to where only the other ship is.
 A ship keeps its heading as it sails, whatever Foundry's Automatic Token Rotation
 says. To turn it, select it and turn the mouse wheel holding Ctrl (15
 degrees a step) or Shift (45).
