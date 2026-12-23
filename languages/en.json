@@ -6272,7 +6272,7 @@
   "SDE.ship.speed": "Speed",
   "SDE.ship.hexesDay": "hexes a day",
   "SDE.ship.feetRound": "{feet} ft a round",
-  "SDE.ship.feetTip": "Combat movement is speed x 10 feet, an optional Cursed Scroll 3 rule (p.21). By the Player's Guide (p.118) a boat moves near on the captain's turn, double near when Fast, and its siege weapons can't fire that round; in combat the sheet's Move button does this and Fire then refuses.",
+  "SDE.ship.feetTip": "In a fight a boat moves near on its captain's turn, double near when Fast, and its siege weapons can't fire that round (PGWR p.118). Cursed Scroll 3 (p.21) has an optional speed x 10 feet instead, which the module doesn't enforce.",
   "SDE.ship.fight.title": "In the fight",
   "SDE.ship.fight.rule": "The ship acts on its captain's turn and may move near ({feet} ft): drag its token, and everyone aboard goes with it. Where two ships overlap, each keeps its own crew. A ship that moved can't fire its siege weapons that round (PGWR p.118).",
   "SDE.ship.fight.move": "Move {feet} ft",

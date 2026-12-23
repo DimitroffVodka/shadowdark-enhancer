@@ -28,7 +28,7 @@
       <label class="sde-ship-stat"><span class="ui-label">{{localize "SDE.vehicle.stat.ac"}}</span><input class="ui-num-in" type="number" name="system.ac" value="{{system.ac}}"></label>
       <label class="sde-ship-stat"><span class="ui-label">{{localize "SDE.ship.speed"}}</span>
         <span class="sde-ship-speed"><input class="ui-num-in" type="number" name="system.speed" value="{{system.speed}}"> <span>{{localize "SDE.ship.hexesDay"}}</span></span>
-        <span class="ui-muted" data-tooltip="{{localize 'SDE.ship.feetTip'}}">{{localize "SDE.ship.feetRound" feet=derived.combatSpeedFeet}}{{#if system.properties.fast}} &middot; {{localize "SDE.ship.fastNear"}}{{/if}}</span></label>
+        <span class="ui-muted" data-tooltip="{{localize 'SDE.ship.feetTip'}}">{{localize "SDE.ship.feetRound" feet=roundFeet}}{{#if system.properties.fast}} &middot; {{localize "SDE.ship.fastNear"}}{{/if}}</span></label>
       <div class="sde-ship-stat"><span class="ui-label">{{localize "SDE.boat.tab.passengers"}}</span>
         <span class="ui-value {{#if overCapacity}}sde-ship-bad{{/if}}">{{occupantCount}} / {{derived.capacity}}</span>
         <span class="ui-muted">{{localize "SDE.ship.capacityNote"}}</span></div>

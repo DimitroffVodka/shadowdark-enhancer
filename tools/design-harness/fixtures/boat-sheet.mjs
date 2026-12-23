@@ -28,7 +28,7 @@ const build = (state) => {
       tab: Object.fromEntries(TABS.map((t) => [t, t === tab])),
       typeOptions: NAMES.map((n) => ({ value: n, label: n, selected: n === "Galleon" })), noType: false, needsImport: false,
       system: { boatType: "Galleon", hp: { value: sinking ? 0 : 52, max: 80 }, ac: 18, speed: 8, cost: 1500, gearSlots: { max: 500 }, crew: { required: 4, current: 0 }, properties: { crew: true, fast: false, rowGalley: true, unseaworthy: false, weapons: true }, propertiesNote: "", sinking: { active: sinking, roundsRemaining: 3 }, notes: "Bought in Port Vale." },
-      derived: { combatSpeedFeet: 80, capacity: 80, crewAboard: 3, crewShort: true },
+      roundFeet: 30, derived: { capacity: 80, crewAboard: 3, crewShort: true },
       ship: sinking ? { key: "sinking", rounds: 3, pct: 0, label: "Sinking", chip: "bad", bar: "bad", noRoll: false } : { key: "damaged", rounds: null, pct: 65, label: "Damaged", chip: "warn", bar: "warn", noRoll: false },
       repair: sinking ? { damage: 80, gp: 80, weeks: 1 } : { damage: 28, gp: 28, weeks: 1 },
       propChips: [{ label: "Crew (4+ trained)" }, { label: "Row Galley" }, { label: "Weapons" }],

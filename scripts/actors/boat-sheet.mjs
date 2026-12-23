@@ -143,6 +143,7 @@ export class BoatSheet extends VehicleSheet {
     context.emptyMounts = context.canMount
       ? Array.from({ length: Math.max(0, MAX_SIEGE_WEAPONS - context.weapons.length) }, (_, i) => i) : [];
     context.inCombat = !!combat;
+    context.roundFeet = moveFeet(sys);
     // A ship in this fight counts its sinking down each round; any other keeps the manual Next round.
     context.sinkingAuto = !!combat && shipInFight(this.document);
     // The ship in the fight (PGWR p.118): Move on the captain's turn, once a round.

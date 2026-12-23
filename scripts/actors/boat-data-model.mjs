@@ -3,7 +3,7 @@
  *
  * Registered as the system data model for `shadowdark-enhancer.boat`. The
  * Shadowdark *Western Reaches* vessel rules: capacity = HP (passengers don't
- * use gear slots), speed in 6-mile hexes/day (×10 ft in combat), crew, siege
+ * use gear slots), speed in 6-mile hexes/day, crew, siege
  * weapons, sinking countdown, and the Crew/Fast/Row Galley/Unseaworthy/Weapons
  * properties (WR dropped CS3's Oars & Portage).
  */
@@ -22,7 +22,7 @@ export class BoatDataModel extends foundry.abstract.TypeDataModel {
 
       hp: new fields.SchemaField({ value: int(4), max: int(4) }),
       ac: int(11),
-      // Speed in 6-mile hexes per 8-hour day; combat feet = speed × 10.
+      // Speed in 6-mile hexes per 8-hour day; a fight moves it near (ship-rules moveFeet).
       speed: int(2),
 
       passengers: int(0),
@@ -103,7 +103,6 @@ export class BoatDataModel extends foundry.abstract.TypeDataModel {
 
     sys.derived = {
       capacity: hpMax,                                 // passengers = HP
-      combatSpeedFeet: (sys.speed ?? 0) * 10,           // vessel moves speed×10 ft
       repairCost: Math.max(0, hpMax - hpVal),           // 1 gp per HP restored, 1 week
       sinkable: hpVal <= 0,                             // 0 HP → sinks in 1d4
       cargoFree: (sys.gearSlots?.max ?? 0) - (sys.gearSlots?.used ?? 0),

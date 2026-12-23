@@ -29,6 +29,11 @@ test("Boat sheet: tabs are anchors and the drop zones and role selects the scrip
   assert.equal([...hbs.matchAll(/data-tab-content="/g)].length, 5);
 });
 
+test("Boat sheet header: the feet a round are the ones a fight allows (PGWR p.118)", async () => {
+  assert.ok((await read("templates/actors/boat-sheet.hbs")).includes('"SDE.ship.feetRound" feet=roundFeet'));
+  assert.ok((await read("scripts/actors/boat-sheet.mjs")).includes("context.roundFeet = moveFeet(sys)"));
+});
+
 test("Boat sheet template: every string comes from a language key", async () => {
   const hbs = await read("templates/actors/boat-sheet.hbs");
   const en = JSON.parse(await read("languages/en.json"));
