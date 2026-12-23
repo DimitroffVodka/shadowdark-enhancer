@@ -78,6 +78,8 @@ const poses = new Map();
 const riding = new Map();
 /** The ship each person belongs to where two overlap, its token id by theirs: ahead of the `onShip` flag, which is saved later. */
 const berths = new Map();
+/** Spots where ships overlapped that someone stepped away from, [{x, y, ship}] by token uuid: Ctrl+Z puts them back on that ship. */
+const stepsOff = new Map();
 /** Feet this client's ship moves count for in the fight, until they are saved. */
 const counting = new Map();
 /** Where this client's GM placed ships, [{from, to, round}] by uuid: undoing one of these that round gives the ship's own move nothing back. */
@@ -153,7 +155,8 @@ function shipsUnder(t, at, poseOfShip) {
     && isAboard(poseOfShip(s), s._source.texture?.src, at, gridOf(t)));
 }
 
-const berthOf = (t) => berths.get(t.uuid) ?? t.flags?.[MODULE_ID]?.onShip;
+const savedBerth = (t) => t.flags?.[MODULE_ID]?.onShip ?? null;
+const berthOf = (t) => (berths.has(t.uuid) ? berths.get(t.uuid) : savedBerth(t));
 
 /** Which of these they are on: the one they belong to, else the top one. */
 const shipOf = (t, ships) => ships.find((s) => s.id === berthOf(t)) ?? ships.reduce((a, b) => (a && (a._source.sort ?? 0) >= (b._source.sort ?? 0) ? a : b), undefined);
@@ -181,24 +184,35 @@ function board(ship, from, to, { dragged, carrier, options, userId }) {
   return rides;
 }
 
-/** Someone moved by themself to where ships overlap: still on the ship they came from, if that is one of them. */
+/** The ship someone stands on now, its token id: what their turn start remembers, for Rollback Movement. */
+export const shipIdOf = (t) => (isBattleScale(t.parent?.grid) ? shipOf(t, shipsUnder(t, poseOf(t), poseOf))?.id : null) ?? null;
+
+/** Someone moved by themself: where ships overlap they are still on the one they came from, if that is one of them; elsewhere the spot tells. */
 function steppedAboard(doc, changes, options, userId) {
-  if (options[MODULE_ID]?.shipCarry || !["x", "y", "elevation"].some((k) => k in changes) || !isBattleScale(doc.parent?.grid)) return;
+  const ours = options[MODULE_ID] ?? {};
+  if (ours.shipCarry || !["x", "y", "elevation"].some((k) => k in changes) || !isBattleScale(doc.parent?.grid)) return;
   const at = poseOf(doc), ships = shipsUnder(doc, at, poseOf);
-  if (ships.length < 2) return;
   const { x, y, elevation } = { ...at, ...doc.movement?.origin };
-  const from = shipOf(doc, shipsUnder(doc, { ...at, x, y, elevation }, (s) => options[MODULE_ID]?.shipFrom?.[s.id] ?? poseOf(s)));
-  keepBerths(doc.parent, [[doc, ships.includes(from) ? from : shipOf(doc, ships)]], userId);
+  const left = shipsUnder(doc, { ...at, x, y, elevation }, (s) => ours.shipFrom?.[s.id] ?? poseOf(s));
+  let from = shipOf(doc, left)?.id;
+  // Taken back to a spot they left: on the ship they were on there, wherever they went since.
+  const steps = stepsOff.get(doc.uuid) ?? [];
+  if (ours.rollback) from = ours.onShip ?? from;
+  else if (options.isUndo) {
+    const i = steps.findLastIndex((s) => s.x === at.x && s.y === at.y);
+    if (i >= 0) from = steps.splice(i, 1)[0].ship;
+  } else if (left.length > 1) stepsOff.set(doc.uuid, [...steps, { x, y, ship: from }]);
+  const own = ships.length > 1 ? ships.find((s) => s.id === from) ?? shipOf(doc, ships) : null;
+  if (own || berthOf(doc)) keepBerths(doc.parent, [[doc, own]], userId);
 }
 
-/** Remember whose ship each is on, [[token, ship]], at once here and saved by the client that carries. */
+/** Remember whose ship each is on, [[token, ship or null]], at once here and saved by the client that carries: whatever isn't saved yet, so a refused save is made good by the next move. */
 function keepBerths(scene, berthed, userId) {
-  const changed = berthed.filter(([t, ship]) => berthOf(t) !== ship.id);
-  for (const [t, ship] of changed) berths.set(t.uuid, ship.id);
-  if (!changed.length || !isCarrier(userId)) return;
+  for (const [t, ship] of berthed) berths.set(t.uuid, ship?.id ?? null);
+  if (!berthed.length || !isCarrier(userId)) return;
   saving = saving.then(async () => {
-    const updates = changed.filter(([t]) => scene.tokens.get(t.id) && t.canUserModify(game.user, "update"))
-      .map(([t, ship]) => ({ _id: t.id, [`flags.${MODULE_ID}.onShip`]: ship.id }));
+    const updates = berthed.filter(([t]) => scene.tokens.get(t.id) && berthOf(t) !== savedBerth(t) && t.canUserModify(game.user, "update"))
+      .map(([t]) => ({ _id: t.id, [`flags.${MODULE_ID}.onShip`]: berthOf(t) }));
     if (updates.length) await scene.updateEmbeddedDocuments("Token", updates, { isUndo: true });
   }).catch((err) => console.error(`${MODULE_ID} | whose ship they are on`, err));
 }
@@ -225,7 +239,7 @@ async function carryAnchors(ship, rides) {
   const grid = gridOf(ship), src = ship._source.texture?.src;
   const updates = rides.flatMap(([t, { from, to, start }]) => {
     const anchor = t.flags?.[MODULE_ID]?.turnStart, at = { ...start, ...anchor };
-    if (!anchor || !ship.parent.tokens.get(t.id) || !isAboard(from, src, at, grid)) return [];
+    if (!anchor || (anchor.onShip ?? ship.id) !== ship.id || !ship.parent.tokens.get(t.id) || !isAboard(from, src, at, grid)) return [];
     return [{ _id: t.id, [`flags.${MODULE_ID}.turnStart`]: carried(from, to, at, grid) }];
   });
   // isUndo: out of the undo history, or Ctrl+Z would take this back and not the ship's move.
@@ -307,7 +321,7 @@ export function registerShipTokens() {
   Hooks.on("preMoveToken", onPreMoveToken);
   Hooks.on("preUpdateToken", onPreUpdateToken);
   Hooks.on("updateToken", onUpdateToken);
-  Hooks.on("deleteToken", (doc) => { for (const map of [poses, riding, placings, berths]) map.delete(doc.uuid); });
+  Hooks.on("deleteToken", (doc) => { for (const map of [poses, riding, placings, berths, stepsOff]) map.delete(doc.uuid); });
   Hooks.on("refreshToken", onRefreshToken);
   // Boats made before ships had pictures: once, by the active GM, and only where nobody chose a picture.
   Hooks.once("ready", () => {

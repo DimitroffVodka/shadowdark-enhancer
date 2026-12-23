@@ -42,6 +42,7 @@ import { shouldBlockMovement } from "./movement-lock-core.mjs";
 import { relayToGM, authorizeActorFor, refuseQuery, registerQuery } from "../shared/gm-relay.mjs";
 import { isCarryMovement } from "../mounted/mounted-core.mjs";
 import { isBattleScale } from "../actors/ship-tokens-core.mjs";
+import { shipIdOf } from "../actors/ship-tokens.mjs";
 import { replaceModuleFlag } from "../shared/module-flags.mjs";
 
 // The tracker's own token writes (budget, turn anchor, rollback) stay out of the
@@ -642,7 +643,7 @@ export const MovementTracker = {
     };
     await doc.update({ x: start.x, y: start.y }, {
       movement: { [doc.id]: { waypoints: [waypoint] } },
-      animate: false, [MODULE_ID]: { rollback: true }, ...UNRECORDED,
+      animate: false, [MODULE_ID]: { rollback: true, onShip: start.onShip }, ...UNRECORDED,
     });
 
     // Wipe the recorded movement path. Core draws the token's turn movement as
@@ -693,6 +694,7 @@ export const MovementTracker = {
         x: tokenDoc._source?.x ?? tokenDoc.x,
         y: tokenDoc._source?.y ?? tokenDoc.y,
         elevation: tokenDoc._source?.elevation ?? tokenDoc.elevation,
+        onShip: shipIdOf(tokenDoc),   // two may lie over each other there
         ...(tokenDoc._source?.level ? { level: tokenDoc._source.level } : {}),
       },
     }, UNRECORDED);
@@ -721,6 +723,7 @@ export const MovementTracker = {
           // x/y-only rollback returns the token to the right square on the
           // WRONG floor if it took stairs mid-turn.
           elevation: tokenDoc._source?.elevation ?? tokenDoc.elevation,
+          onShip: shipIdOf(tokenDoc),
           ...(tokenDoc._source?.level ? { level: tokenDoc._source.level } : {}),
         };
         byScene.get(tokenDoc.parent).push({

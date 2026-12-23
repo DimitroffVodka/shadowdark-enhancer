@@ -1,7 +1,7 @@
 # Shadowdark Enhancer — File Inventory
 
 <!-- inventory:stats:start -->
-2305 tracked files · ~288,500 lines of code/markup across scripts+templates+styles+test.
+2305 tracked files · ~288,700 lines of code/markup across scripts+templates+styles+test.
 `v0.26.0` in both `module.json` and `package.json`.
 <!-- inventory:stats:end -->
 **Layout reflects the 2026-07-21 feature-folder reorganization (v0.11.0 cycle).**
@@ -240,7 +240,7 @@
 | `hidden-sync.mjs` | 69 | Bidirectional `token.hidden` ↔ `combatant.hidden` sync, GM-only. |
 | `turn-skip.mjs` | 163 | Auto-advances past combatants the strip renders no card for (dead enemies). Active-GM gated. Also drives Chaos Mode: queues each held Chaos round (updateCombat) and replays it under the same lock (#259). |
 | `turn-skip-core.mjs` | 164 | Pure strip-visibility test shared by the strip and the auto-skip, so the two can't drift. |
-| `movement-tracker.mjs` | 841 | Crawl-mode movement budget enforcement + turn-start rollback (`displace` waypoints); its token writes stay out of the undo history, and a Ctrl+Z undo refunds the move it reverts. |
+| `movement-tracker.mjs` | 844 | Crawl-mode movement budget enforcement + turn-start rollback (`displace` waypoints); its token writes stay out of the undo history, and a Ctrl+Z undo refunds the move it reverts. |
 | `crawl-free.mjs` | 12 | `crawlFree(mode)`: whether the crawl counts no feet, rolled order or turn lock, because the world setting says so or a party is marching (one mover). The strip, the tracker tab and the movement tracker all ask it. `freeMovement(mode)`: whether any feet are counted now, that or Free movement combat in combat; the ruler, the deduction, budget enforcement and the strip's feet pills ask it. |
 | `march-controls.mjs` | 57 | The strip's marching order: the 3x3 grid beside the PARTY plate and the march switch under it, drawn from the party, with the click, drag and switch handlers that write the party's own settings. |
 | `movement-calc.mjs` | 88 | Pure per-segment feet-moved math. |
@@ -513,7 +513,7 @@
 | `vehicle-rolls.mjs` | 81 | Shared helper-roll button handlers. |
 | `mount-load.mjs` | 50 | Shared mount load rule: 5 x STR modifier gear slots plus Sturdy/Wagon, riders at a flat 10 slots each, and a party-stash reservation. |
 | `ship-tokens-core.mjs` | 169 | Ships as tokens, the pure half (#603): each boat type's picture, size and deck, who stands on a turned hull, where they go when it moves, and the round's move on the map. |
-| `ship-tokens.mjs` | 325 | Ships as tokens on the map (#603): picture and size by boat type, dragging or turning a ship carries everyone aboard, and in a fight the drag is the ship's move. |
+| `ship-tokens.mjs` | 339 | Ships as tokens on the map (#603): picture and size by boat type, dragging or turning a ship carries everyone aboard (where two overlap, each its own crew, flag onShip), and in a fight the drag is the ship's move. |
 
 ### 3.14 `scripts/char-builder/` — guided character creation
 
