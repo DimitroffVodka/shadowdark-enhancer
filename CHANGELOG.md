@@ -2,31 +2,43 @@
 
 ## [Unreleased]
 
+## [0.27.0] — 2026-12-22
+
+The ships release: board a ship, sail it across the hex map, and fight at sea with ships that move on the battle map. Item drops are reworked too.
+
 ### Added
 
-- **The party boards a ship.** On the party sheet's Members tab, drop a Boat actor or press **Board** beside a ship within one hex of the party token; any ship works, the party's own or someone else's. Aboard, the party token wears the ship, the ship's own token is hidden, and overland travel sails at once, even mid-day: hexes already spent stay spent and the day's budget becomes the ship's speed. A ship sails only where the Rules Data terrain table gives a With boat cost, so arctic sea, lake and ocean are open at 1 a hex (GMWR p.41) and land bounces until the party disembarks. **Disembark** puts the ship's token back on the party's hex. Travel counts only the party sheet's characters, whoever else is aboard. (#602)
-- **Encounters on deck.** A water encounter while aboard opens on open water with the party's ship on it and the party on its deck, and the NPCs in the ship's Passengers stand there as friendly tokens. Four new open water maps: river, lake, sea and ice floes. (#602, #603)
-- **Ships are tokens that sail.** A boat's token takes its type's picture and, on a battle map, its real size (PGWR p.118): canoe, rowboat, schooner for the Sloop and Sailboat, longship for the Longboat, and galleon; the Raft uses the rowboat and the Junk the galleon. Drag or turn it and everyone standing on it goes along; where two ships overlap, each keeps its own crew. In a fight that is the ship's move: 30 ft on its captain's turn, 60 ft when Fast, and its siege weapons can't fire that round. A picture you chose yourself is left alone. (#603)
-- **Enemy ships.** On open water, before the table is brought, the encounter panel's **Enemy ship...** brings a boat of the type you pick alongside, with the foes on its deck. (#603)
-- **A ship sheet that plays.** Pick a boat type and the sheet fills cost, speed, AC, HP, gear slots and properties from your imported Player's Guide boats. The header shows the hull's state (Afloat, Damaged, Sinking with rounds left, Sunk), speed in hexes a day and feet a round, passengers against capacity and crew against required. Repair restores the hull and posts the cost, 1 gp per HP over a week. (#603)
-- **Siege weapons by the book.** Up to two mounts, only on a boat with the Weapons property, and trebuchets only on a galleon. Each weapon is assembled (10 rounds in combat), loaded and given an operator; Fire posts the attack and damage in one card, with Exploding rolled out and Blast noted, and spends the ammunition. Reload takes the operator's turn. Weapons mounted before this keep working. (#603)
+**Sailing**
 
-- **Fighting on deck.** In combat the ship acts on its captain's turn: a chat line says so, and the ship sheet's Move moves it near, double near when Fast. A ship that moved can't fire its siege weapons that round, and Fire says why. Siege weapons fire at your targets, creatures or another ship: the attack is against the first target's AC, Blast hits every target, and damage to a ship lowers its HP. A boat's tokens are linked to its actor, so a ship's token and its sheet are one ship; boats made before this are linked once, when the GM loads the world (a boat unlinked by hand afterwards stays unlinked), and an older unlinked token already on a scene stands for its ship in a fight, never counted twice. (#603)
-- **Sinking runs itself.** A ship brought to 0 HP starts sinking in 1d4 rounds by itself, and each combat round counts down with a chat line until it is Sunk. (#603)
-- **Travel uses the ship's rules.** A ship with Crew short of 4 trained crew, or a ship at 0 HP (sinking or sunk), can't sail, and in combat a ship at 0 HP can't Move: Start day, a move under sail, an automatic journey and Fast travel say why, and boarding it warns. Repair raises a sinking or sunk ship. A copied boat starts with no storms weathered. An Unseaworthy ship rolls its cumulative 1:6 sinking chance when a day starts in a storm on the open sea. (#603)
+- **Board a ship.** On the party sheet's Members tab, press **Board** beside a ship within one hex of the party, or drop a Boat actor there. The party token becomes the ship and travel sails at once, even mid-day. **Disembark** puts the ship back on the map. A ship sails lake, ocean and arctic sea; land waits until the party disembarks. (#602)
+- **Ships follow the book on the hex map.** A ship that needs a crew can't sail with fewer than four trained crew aboard, and a ship at 0 HP can't sail at all. An Unseaworthy ship rolls its growing chance of sinking when a day starts in a storm on the open sea (PGWR p.118). (#603)
+
+**Fighting at sea**
+
+- **Ships are tokens that sail.** Five ship pictures cover the book's eight boat types, at their real size on a battle map. Drag or turn a ship and everyone on its deck goes along; where two ships overlap, each keeps its own crew. A picture you chose yourself is left alone. (#603)
+- **The ship moves on its captain's turn.** Near a round (30 ft), or double near (60 ft) when Fast, in as many drags as you like. A ship that moved can't fire its siege weapons that round. The GM can place a ship anywhere. (#603)
+- **Encounters on the water open at sea.** Your ship is on the map with the party on its deck, and the NPCs in its Passengers stand there as friendly tokens. Four new maps: river, lake, sea and ice floes. (#602, #603)
+- **Enemy ships.** Before the table is brought, **Enemy ship...** on the encounter panel brings a boat of the type you pick alongside, with the foes on its deck. (#603)
+- **Sinking runs itself.** At 0 HP a ship sinks over 1d4 rounds, counted down in chat. Repair raises it again. (#603)
+
+**The ship sheet**
+
+- **Pick a boat type and the sheet fills itself in** from your imported Player's Guide boats: cost, speed, AC, HP, gear slots and properties. The header shows the hull's state, speed, passengers and crew. Repair restores the hull and posts the cost. (#603)
+- **Siege weapons by the book** (PGWR p.119). Up to two, on boats with the Weapons property, and trebuchets only on a galleon. Assemble, load, fire at your targets and reload, with Exploding and Blast handled and the ammunition spent. Weapons already on your boats keep working. (#603)
 
 ### Changed
 
-- **Dropped loot no longer makes an actor.** A pile dropped on the map, by a player from a sheet or by the GM from the Loot Generator, is now a token with nothing in the Actors sidebar behind it. Players pick one up by clicking it, the GM through the Token HUD as before; players can no longer move a pile. Piles dropped before this still pick up the old way.
-- **Item Drops steps aside for Item Piles.** With Item Piles active, dragging an item onto the map makes an Item Piles pile again, with coins and all, instead of the Enhancer's pickup token.
-- **Sailing comes from boarding, not from the boat's Passengers list.** Start day no longer reads sailing from every member being in one boat's Passengers, and its dialog no longer picks a boat; a party sails when it has boarded a ship. Start travel with only a ship's token selected is refused with a note to board it from the party sheet. Macros: `rules.terrainCost` gains `sailing`, `overland.startDay` ignores `boatUuid` (API 1.38.0). (#602)
+- **Verified on Shadowdark 4.1.3.**
+- **Dropped loot no longer makes an actor.** A pile on the map is now a token with nothing in the Actors sidebar behind it. Players pick it up by clicking it, the GM through the Token HUD as before; players can no longer move a pile. Piles already on your maps still pick up the old way.
+- **Item Drops steps aside for Item Piles.** With Item Piles active, dragging an item onto the map makes an Item Piles pile again.
+- **Sailing starts by boarding a ship,** not from the boat's Passengers list. If your party was sailing that way, board the ship from the party sheet. Macros: `rules.terrainCost` gains `sailing`, and `overland.startDay` ignores `boatUuid` (API 1.38.0). (#602)
+- **A boat's tokens are linked to its actor,** so a ship's token and its sheet are one ship. Boats you already have are linked once, when the GM loads the world; one you unlink by hand afterwards stays unlinked. A boat token already on a map keeps its own HP and hold; delete it and drag the boat out again to link it. (#603)
 
 ### Fixed
 
-- **A bounce says why.** Moving onto ground that's closed in any weather no longer blames today's storm: water on foot says the party needs a ship, land under sail says to disembark, and lava says it's impassable. (#602)
-- **The ship sheet shows one tab at a time again.** Its stylesheet had dropped out of the module's list in a merge, so every tab showed at once, stacked.
-- **Taking Dying or Dead off a character works.** Removing either status on the token, or deleting it or switching it off on the sheet, left the Dying badge on the crawl strip and the defeated mark in the tracker, so the character's turns could still be skipped. Both now clear with the status.
-- **Dropping on a boat or mount sheet no longer counts twice.** Cargo dropped on the sheet was added twice, and a weapon could be mounted past the limit.
+- **Taking Dying or Dead off a character works.** Removing either by hand left the Dying badge on the crawl strip and the defeated mark in the tracker, so the character's turns could still be skipped. Both now clear.
+- **Dropping on a boat or mount sheet no longer counts twice.** Cargo was added twice, and a weapon could be mounted past the limit.
+- **A bounce says why.** When the party can't enter a hex, the message gives the real reason (it needs a ship, it has to disembark, or it's lava) instead of blaming the weather. (#602)
 
 ## [0.26.0] — 2026-11-28
 
